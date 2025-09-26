@@ -143,7 +143,7 @@ public class CSVWriter implements AutoCloseable, Flushable {
     }
 
     public void writeGeometry(HakunaGeometry geometry) throws Exception {
-        geometry.write(new WKT(false));
+        geometry.write(new WKT());
     }
 
     public void writeString(String s) throws IOException {
@@ -295,25 +295,17 @@ public class CSVWriter implements AutoCloseable, Flushable {
     private class WKT implements GeometryWriter {
 
         private boolean isPoint;
-        private boolean extended;
         private boolean comma;
-
-        public WKT(boolean extended) {
-            this.extended = extended;
-        }
+        private int estimatedNumBytesPerCoordinate; 
 
         @Override
         public void init(HakunaGeometryType type, int srid, int dimension) throws Exception {
             writeASCII(QUOTE);
-
-            if (extended) {
-                String extension = "SRID=" + srid + ";";
-                writeASCII(extension.getBytes(StandardCharsets.US_ASCII));
-            }
+            
+            this.estimatedNumBytesPerCoordinate = 2 + dimension * (22 + formatter.maxDecimalsOrdinate()); 
 
             switch (type) {
-            case POINT:
-                isPoint = true;
+            case POINT:                
                 writeASCII(POINT);
                 break;
             case LINESTRING:
@@ -361,7 +353,7 @@ public class CSVWriter implements AutoCloseable, Flushable {
 
         @Override
         public void writeCoordinate(double x, double y) throws Exception {
-            if (pos + 2 + 2 * (22 + formatter.maxDecimalsOrdinate()) >= BUF_LEN) {
+            if (pos + estimatedNumBytesPerCoordinate >= BUF_LEN) {
                 flush();
             }
             if (comma) {
@@ -376,7 +368,7 @@ public class CSVWriter implements AutoCloseable, Flushable {
         @Override
         public void writeCoordinate(double x, double y, double z) throws Exception {
             // [,]x y z
-            if (pos + 2 + 3 * (22 + formatter.maxDecimalsOrdinate()) >= BUF_LEN) {
+            if (pos + estimatedNumBytesPerCoordinate >= BUF_LEN) {
                 flush();
             }
             if (comma) {
@@ -392,7 +384,7 @@ public class CSVWriter implements AutoCloseable, Flushable {
         @Override
         public void writeCoordinate(double x, double y, double z, double m) throws Exception {
             // [,]x y
-            if (pos + 2 + 4 * (22 + formatter.maxDecimalsOrdinate()) >= BUF_LEN) {
+            if (pos + estimatedNumBytesPerCoordinate >= BUF_LEN) {
                 flush();
             }
             if (comma) {
