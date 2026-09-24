@@ -14,5 +14,6 @@
 		<module>hakunapi-proj-jhe</module>
 		<module>hakunapi-smile</module>
 		<module>hakunapi-esbulk</module>
+		<module>hakunapi-source-flatgeobuf</module>
 	</modules>
 </project>

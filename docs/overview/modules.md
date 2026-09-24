@@ -81,13 +81,14 @@ The table below lists all direct third-party dependencies declared in the Hakuna
 | HikariCP | 7.1.0 | JDBC connection pool | |
 | PostgreSQL JDBC | 42.7.13 | PostgreSQL / PostGIS JDBC driver for source-postgis | Try to stay up to date |
 | SQLite JDBC | 3.53.4.0 | SQLite JDBC for reading GeoPackage files for source-gpkg | |
+| FlatGeobuf (`org.wololo:flatgeobuf`) | 3.27.1 | FlatGeobuf header and packed R-tree reading for source-flatgeobuf *(community)* | |
 
 #### Output formats and parsing
 
 | Library | Version | Purpose | Notes |
 | --- | --- | --- | --- |
 | FreeMarker | 2.3.34 | HTML template engine for HTML outputs | Pulls `log4j-1.2-api` into the reference webapp; see the Log4j 2 row |
-| Caffeine | 3.2.4 | In-memory caching | |
+| Caffeine | 3.2.4 | In-memory caching: servlet caches, HTTP page cache in source-flatgeobuf *(community)* | |
 | ANTLR 4 runtime | 4.13.2 | Runtime for the ANTLR-generated CQL2 parser | |
 
 #### Logging and telemetry
@@ -170,6 +171,9 @@ graph TD
     gpkg_source --> gpkg[hakunapi-gpkg]
     gpkg_source --> hikari
     gpkg_source -.-> proj_gt
+    fgb_source["hakunapi-source-flatgeobuf (community)"] --> core
+    fgb_source --> flatgeobuf[flatgeobuf]
+    fgb_source --> caffeine[caffeine]
     
     %% Telemetry
     telemetry[hakunapi-telemetry] --> core
@@ -278,6 +282,12 @@ Key differences between PostGIS and GeoPackage support in Hakunapi:
 | SRID/Geometry Handling        | Flexible SRID, multiple geometry types per schema     | Layer-based geometry, SRID fixed per layer        |
 | Performance & Scalability     | High (large datasets, concurrency)                    | Limited by file access, best for small datasets   |
 | Deployment & Integration      | Server/multi-user, scalable                          | Portable/offline, single-user scenarios           |
+
+### FlatGeobuf *(community module)*
+
+[FlatGeobuf](https://flatgeobuf.org/) is a binary encoding of geographic features in a single file, with an optional packed Hilbert R-tree spatial index, designed for streaming and for random access over HTTP Range requests.
+
+The [`hakunapi-source-flatgeobuf`](../../src-community/hakunapi-source-flatgeobuf/README.md) module serves one collection per `.fgb` file, read from the local file system or over HTTP. The schema is read from the file header, so a collection needs only the file (`db`) and the id column (`id.mapping`). Only Polygon and MultiPolygon geometries are currently supported. The module is not bundled in the reference `hakunapi-simple-webapp-jakarta` war; add it as an explicit dependency of your own deployment and select it with `db.classes`.
 
 ## Output data formats (stable)
 
