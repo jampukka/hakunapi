@@ -14,6 +14,22 @@
 		<module>hakunapi-proj-jhe</module>
 		<module>hakunapi-smile</module>
 		<module>hakunapi-esbulk</module>
-		<module>hakunapi-source-flatgeobuf</module>
 	</modules>
+
+	<profiles>
+		<!--
+			hakunapi-source-flatgeobuf maps files with the FFM API, which is final
+			in Java 22. CI builds on 21 and 25, so the module is built only where
+			it compiles rather than raising the baseline for everything else.
+		-->
+		<profile>
+			<id>flatgeobuf</id>
+			<activation>
+				<jdk>[22,)</jdk>
+			</activation>
+			<modules>
+				<module>hakunapi-source-flatgeobuf</module>
+			</modules>
+		</profile>
+	</profiles>
 </project>
