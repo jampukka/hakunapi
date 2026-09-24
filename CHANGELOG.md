@@ -4,7 +4,7 @@
 
 ### Functional changes
 
-- New community module `hakunapi-source-flatgeobuf` under `src-community/`: serves collections from FlatGeobuf (`.fgb`) files, read from the local file system or over HTTP Range requests, with an HTTP page cache (`http.pageCache.maxSizeMB`, off by default but needed in practice for HTTP). Select it with `db.classes=fi.nls.hakunapi.source.flatgeobuf.FlatgeobufSource` and collection type `fgb`. Only Polygon and MultiPolygon geometries are supported. Like other community modules it is not bundled in the reference `features.war`; see the [module README](src-community/hakunapi-source-flatgeobuf/README.md).
+- New community module `hakunapi-source-flatgeobuf` under `src-community/`: serves collections from FlatGeobuf (`.fgb`) files, read from the local file system or over HTTP Range requests, with a shared HTTP page cache (`http.pageCache.maxSizeMB`, 64 MB by default, `<= 0` disables it). Select it with `db.classes=fi.nls.hakunapi.source.flatgeobuf.FlatgeobufSource` and collection type `fgb`. Only Polygon and MultiPolygon geometries are supported. Like other community modules it is not bundled in the reference `features.war`; see the [module README](src-community/hakunapi-source-flatgeobuf/README.md).
 
 ## 2.0.0
 
