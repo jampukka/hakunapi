@@ -87,7 +87,7 @@ The table below lists all direct third-party dependencies declared in the Hakuna
 | Library | Version | Purpose | Notes |
 | --- | --- | --- | --- |
 | FreeMarker | 2.3.34 | HTML template engine for HTML outputs | Pulls `log4j-1.2-api` into the reference webapp; see the Log4j 2 row |
-| Caffeine | 3.2.4 | In-memory caching: servlet caches, HTTP page cache in source-flatgeobuf *(community)* | |
+| Caffeine | 3.2.4 | In-memory caching: servlet caches | |
 | ANTLR 4 runtime | 4.13.2 | Runtime for the ANTLR-generated CQL2 parser | |
 
 #### Logging and telemetry
@@ -171,7 +171,7 @@ graph TD
     gpkg_source --> hikari
     gpkg_source -.-> proj_gt
     fgb_source["hakunapi-source-flatgeobuf (community)"] --> core
-    fgb_source --> caffeine[caffeine]
+    fgb_source --> bytes["hakunapi-bytes (community)"]
     
     %% Telemetry
     telemetry[hakunapi-telemetry] --> core
@@ -408,7 +408,7 @@ The `hakunapi-telemetry` module (use `log-json` for the mode in configuration) p
 
 Hakunapi code modules require Java 21 as minimum. Other Java versions are not currently tested.
 
-Community modules built on the FFM API (currently `hakunapi-bytes`) require Java 22+. They are built only when Maven runs on a 22+ JDK (the `ffm` profile in `src-community/pom.xml`), so a Java 21 build skips them.
+Community modules built on the FFM API (currently `hakunapi-bytes` and `hakunapi-source-flatgeobuf`) require Java 22+. They are built only when Maven runs on a 22+ JDK (the `ffm` profile in `src-community/pom.xml`), so a Java 21 build skips them.
 
 The support for Java 8 was dropped in 2023, see issue [#17](https://github.com/nlsfi/hakunapi/issues/17).
 
