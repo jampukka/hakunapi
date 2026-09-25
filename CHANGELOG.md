@@ -5,6 +5,7 @@
 ### Functional changes
 
 - New community module `hakunapi-source-flatgeobuf` under `src-community/`: serves collections from FlatGeobuf (`.fgb`) files, read from the local file system or over HTTP Range requests, with a shared HTTP page cache (`http.pageCache.maxSizeMB`, 64 MB by default, `<= 0` disables it). Select it with `db.classes=fi.nls.hakunapi.source.flatgeobuf.FlatgeobufSource` and collection type `fgb`. Only Polygon and MultiPolygon geometries are supported. The module requires Java 22 or later (it maps files with the FFM API) and is built only on JDK 22+. Like other community modules it is not bundled in the reference `features.war`; see the [module README](src-community/hakunapi-source-flatgeobuf/README.md).
+- New community module `hakunapi-bytes` (Java 22+): a shared byte access layer for file-backed sources, covering local files (pread, or mmap or a whole-file in-memory copy as an opt-in) and HTTP Range with a shared block cache and adaptive read-ahead. It also reads an entry of a SOZip (seek-optimized ZIP) archive with random access, locally or over HTTP, and opens a location written in GDAL's `/vsizip/` / `/vsicurl/` syntax. No source uses it yet. It is built only on a 22+ JDK, via the new `ffm` profile in `src-community/pom.xml`.
 
 ## 2.0.0
 

@@ -287,6 +287,10 @@ Key differences between PostGIS and GeoPackage support in Hakunapi:
 
 The [`hakunapi-source-flatgeobuf`](../../src-community/hakunapi-source-flatgeobuf/README.md) module serves one collection per `.fgb` file, read from the local file system or over HTTP. The schema is read from the file header, so a collection needs only the file (`db`) and the id column (`id.mapping`). Only Polygon and MultiPolygon geometries are currently supported. The module maps files with the FFM API and is therefore built and usable on Java 22 or later only. The module is not bundled in the reference `hakunapi-simple-webapp-jakarta` war; add it as an explicit dependency of your own deployment and select it with `db.classes`.
 
+### Byte access for file-backed sources (community)
+
+[`hakunapi-bytes`](../../src-community/hakunapi-bytes/README.md) *(community module)* is a shared layer through which file-backed sources read their bytes: a local file (pread by default, mmap or read whole into memory opt-in) or a remote one over HTTP Range requests, with a shared block cache and adaptive read-ahead. It also reads an entry of a SOZip (seek-optimized ZIP) archive in its uncompressed form, with random access, over either. Reads copy into a buffer the caller owns; a memory-mapped or in-memory file additionally offers zero-copy access. No source uses it yet. It requires Java 22+ (the FFM API) and is built only on a 22+ JDK; its only dependency is `slf4j-api`.
+
 ## Output data formats (stable)
 
 ### GeoJSON
@@ -403,6 +407,8 @@ The `hakunapi-telemetry` module (use `log-json` for the mode in configuration) p
 ### Java versions
 
 Hakunapi code modules require Java 21 as minimum. Other Java versions are not currently tested.
+
+Community modules built on the FFM API (currently `hakunapi-bytes`) require Java 22+. They are built only when Maven runs on a 22+ JDK (the `ffm` profile in `src-community/pom.xml`), so a Java 21 build skips them.
 
 The support for Java 8 was dropped in 2023, see issue [#17](https://github.com/nlsfi/hakunapi/issues/17).
 
