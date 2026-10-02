@@ -30,6 +30,22 @@ public interface ValueProvider {
         return getInt(i);
     } 
 
+    public default boolean getPrimitiveBoolean(int i) {
+        return getBoolean(i);
+    }
+
+    public default long getPrimitiveLong(int i) {
+        return getLong(i);
+    }
+
+    public default float getPrimitiveFloat(int i) {
+        return getFloat(i);
+    }
+
+    public default double getPrimitiveDouble(int i) {
+        return getDouble(i);
+    }
+
     public default int getPrimitiveLocalDateTimeDate(int i) { return -1; }
     public default long getPrimitiveLocalDateTimeTime(int i) { return -1L; }
 

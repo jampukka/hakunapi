@@ -137,21 +137,21 @@ public class FlatgeobufSource implements SimpleSource {
         boolean unique = column.unique();
         switch (column.type()) {
         case ColumnType.Bool:
-            return new HakunaPropertyBoolean(name, col, col, nullable, unique, HakunaPropertyWriters.getSimplePropertyWriter(name, HakunaPropertyType.BOOLEAN));
+            return new HakunaPropertyBoolean(name, col, col, nullable, unique);
         case ColumnType.Int:
-            return new HakunaPropertyInt(name, col, col, nullable, unique, HakunaPropertyWriters.getPrimitivePropertyWriter(name, HakunaPropertyType.INT, nullable));
+            return new HakunaPropertyInt(name, col, col, nullable, unique);
         case ColumnType.Long:
-            return new HakunaPropertyLong(name, col, col, nullable, unique, HakunaPropertyWriters.getSimplePropertyWriter(name, HakunaPropertyType.LONG));
+            return new HakunaPropertyLong(name, col, col, nullable, unique);
         case ColumnType.Float:
-            return new HakunaPropertyFloat(name, col, col, nullable, unique, HakunaPropertyWriters.getSimplePropertyWriter(name, HakunaPropertyType.FLOAT));
+            return new HakunaPropertyFloat(name, col, col, nullable, unique);
         case ColumnType.Double:
-            return new HakunaPropertyDouble(name, col, col, nullable, unique, HakunaPropertyWriters.getSimplePropertyWriter(name, HakunaPropertyType.DOUBLE));
+            return new HakunaPropertyDouble(name, col, col, nullable, unique);
         case ColumnType.DateTime:
             return new HakunaPropertyTimestamp(name, col, col, nullable, unique, HakunaPropertyWriters.getPrimitivePropertyWriter(name, HakunaPropertyType.TIMESTAMP, nullable));
         case ColumnType.String:
-            return new HakunaPropertyString(name, col, col, nullable, unique, HakunaPropertyWriters.getSimplePropertyWriter(name, HakunaPropertyType.STRING));
+            return new HakunaPropertyString(name, col, col, nullable, unique);
         case ColumnType.Json:
-            return new HakunaPropertyJSON(name, col, col, HakunaPropertyType.JSON, nullable, unique, HakunaPropertyWriters.getSimplePropertyWriter(name, HakunaPropertyType.JSON));
+            return new HakunaPropertyJSON(name, col, col, HakunaPropertyType.JSON, nullable, unique);
         default:
             return null;
             // throw new IllegalArgumentException("Unsupported column type: " + column.type);
@@ -263,8 +263,7 @@ public class FlatgeobufSource implements SimpleSource {
         // Ignore other dimensions for now
         int dimension = 2;
         int storageSRID = getSrid(collectionId, cfgSrid, meta.srid()); 
-        HakunaPropertyWriter propWriter = HakunaPropertyWriters.getGeometryPropertyWriter(name, true);
-        return new HakunaPropertyGeometry(name, name, name, nullable, type, srids, storageSRID, dimension, propWriter); 
+        return new HakunaPropertyGeometry(name, name, name, nullable, type, srids, storageSRID, dimension, true);
     }
 
     private static int getSrid(String collectionId, int cfgSrid, int fileSrid) {
