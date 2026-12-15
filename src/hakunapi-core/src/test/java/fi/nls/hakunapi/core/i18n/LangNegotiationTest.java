@@ -77,5 +77,11 @@ public class LangNegotiationTest {
         assertEquals("en", LangNegotiation.resolve(AVAILABLE, null, Arrays.asList("und")));
     }
 
+    @Test
+    public void testMatchReturnsNullWhenNothingMatches() {
+        assertNull(LangNegotiation.match(AVAILABLE, "de"));
+        assertNull(LangNegotiation.match(AVAILABLE, null));
+    }
+
 
 }
