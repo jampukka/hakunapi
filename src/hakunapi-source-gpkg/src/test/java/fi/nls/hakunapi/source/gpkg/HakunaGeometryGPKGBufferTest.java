@@ -4,8 +4,10 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 
 import org.junit.Test;
+import org.locationtech.jts.geom.Envelope;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.io.WKBReader;
 import org.locationtech.jts.io.WKBWriter;
@@ -51,6 +53,25 @@ public class HakunaGeometryGPKGBufferTest {
         byte[] written = new byte[len];
         System.arraycopy(offset, 8, written, 0, len);
         assertArrayEquals(flat, written);
+    }
+
+    @Test
+    public void toWkbWithAnXyEnvelopeWritesExactlyGetWkbLengthBytes() throws Exception {
+        Geometry jts = new WKTReader(HakunaGeometryFactory.GF).read(WKT);
+        byte[] wkb = new WKBWriter(2, false).write(jts);
+
+        byte[] blob = new byte[GPKGGeometry.LENGHT_XY_ENVELOPE + wkb.length];
+        GPKGGeometry.write(SRID, new Envelope(0, 10, 0, 10), blob);
+        System.arraycopy(wkb, 0, blob, GPKGGeometry.LENGHT_XY_ENVELOPE, wkb.length);
+
+        HakunaGeometryGPKG g = new HakunaGeometryGPKG(ByteBuffer.wrap(blob));
+        assertEquals(wkb.length, g.getWKBLength());
+
+        // Pre-filled so a short write cannot pass by leaving zeros behind.
+        byte[] out = new byte[g.getWKBLength()];
+        Arrays.fill(out, (byte) -1);
+        g.toWKB(out, 0);
+        assertArrayEquals(wkb, out);
     }
 
     @Test
