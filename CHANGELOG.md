@@ -127,6 +127,7 @@
 - Fixed startup failing with a `JsonNodeException` on a `schema=` file that declares a property's `type` as an array, the JSON Schema way of marking it nullable (`"type": ["string", "null"]`). The first non-null type is used. Broken since 2.0.0 (Jackson 3).
 - `servers` is now trimmed like the other list keys: `servers=dev, prod` works instead of failing startup with a `NullPointerException`.
 - PostGIS source: the keys `collections.<id>.id.alias`, `geometry.alias` and `properties.<p>.alias` are removed. They were a not-working and unfinished idea (`properties.<p>.alias` made startup fail with a `NullPointerException`); they are now ignored.
+- New community module `hakunapi-source-duckdb` (Java 22+): a `SimpleSource` (type `duckdb`) serving GeoParquet files, local or over `https://` / `s3://`, through DuckDB and its `spatial` extension. It calls the system's `libduckdb` (1.1 or newer) through FFM and ships no DuckDB itself; `duckdb.*` keys set the library path, memory limit, threads, extension and temp directories and S3 credentials/endpoint. A GeoParquet 1.1 bbox covering column is used for row-group pruning, and columns are published as not null from the parquet schema or statistics. Built only on a 22+ JDK (`ffm` profile). Not part of the reference webapp.
 
 ### Library updates
 
