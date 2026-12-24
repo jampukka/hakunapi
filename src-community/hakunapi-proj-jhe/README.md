@@ -61,16 +61,22 @@ proj=fi.nls.hakunapi.proj.jhe.JHeSeriesProjectionTransformerFactory
 ```
 
 The tests hold the JHS-197 factories to 1 mm of PROJ's reference values, and the series
-factories to 0.1 mm. A SIMD factory evaluates blocks of 16 points or more over
-`DoubleVector` lanes. Shorter blocks, and the points after the last whole lane of a longer
-block, run the scalar factory of the same algorithm. The series SIMD factory agrees with the
-series factory to nanometres; the JHS-197 one does too in practice, but may differ by up to
+factories to 0.1 mm. A SIMD factory evaluates blocks of 3 points or more over
+`DoubleVector` lanes, the points after the last whole lane padded to a lane of their own.
+One and two points run the scalar factory of the same algorithm. The series SIMD factory agrees
+with the series factory to nanometres; the JHS-197 one does too in practice, but may differ by up to
 half a micrometre where the iteration takes one round more or less on the lanes.
 
 Measured against PROJ over Finland and beyond, the JHS-197 factories are within 0.4 µm and
 the series ones within 0.7 µm. On a laptop (AVX-512), 3067 to 4258 over 1024-point blocks
 took 481, 51, 136 and 20 ns per point for the four factories in the order of the table; the
-SIMD factories gain less on AVX2.
+SIMD factories gain less on AVX2. A ring of 5 points, a small building, takes about 0.9 µm with the
+JHS-197 SIMD factory and 0.5 µm with the series one, against 5.1 and 1.4 µm in scalar code (AVX-512).
+With AVX2 the two take 1.6 and 0.9 µm.
+
+The lanes allocate a little: HotSpot boxes a few vectors in every round of the loops, 192 bytes for the
+series factory and 768 for the JHS-197 one per 8 points begun (AVX-512). It is short-lived garbage and
+costs less than the lanes save, but it shows in the allocation of a response with many small geometries.
 
 Without the flag, a SIMD factory fails with `NoClassDefFoundError` when it is created,
 which is when the configuration is loaded, not on the first large request. The JVM also

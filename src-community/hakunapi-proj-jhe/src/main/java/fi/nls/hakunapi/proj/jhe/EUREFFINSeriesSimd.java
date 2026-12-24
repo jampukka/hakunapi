@@ -25,7 +25,7 @@ import jdk.incubator.vector.VectorSpecies;
  * Each projection is three passes over the block (see JHeSimd.split): plane, conformal sphere,
  * conformal latitude, geodetic, with the intermediate coordinates parked in xy between them.
  * Each pass works in place on interleaved (x, y) and takes a whole number of lanes: the caller
- * runs the remainder through EUREFFINSeries, which keeps the passes free of masks.
+ * pads the remainder, which keeps the passes free of masks.
  *
  * Web Mercator does not depend on the algorithm; its kernels are in EUREFFINSimd.
  */

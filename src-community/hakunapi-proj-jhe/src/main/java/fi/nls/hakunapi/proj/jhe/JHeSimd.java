@@ -21,11 +21,14 @@ public class JHeSimd {
     static final int LANES = SPECIES.length();
 
     /**
-     * Point count from which a stage uses the lanes; below it the scalar code runs.
-     * Measured on a laptop (AVX-512) for the series: at 16 points the lanes are about 4.4x
-     * the series code. The threshold has not been tuned lower, nor for JHS-197.
+     * Point count from which a stage uses the lanes; below it the scalar code runs. The lanes cost
+     * the same for one point as for LANES of them. Measured on a laptop (AVX-512), 3067 to 4326, a
+     * block of 5 points: JHS-197 7.0 us scalar, 1.1 us in lanes. One point is a draw.
      */
-    public static final int MIN_POINTS = 16;
+    public static final int MIN_POINTS = 3;
+
+    // A remainder shorter than the lanes, filled up. A thread's stages use it one at a time
+    private static final ThreadLocal<double[]> PAD = ThreadLocal.withInitial(() -> new double[2 * LANES]);
 
     // Math.toDegrees and Math.toRadians as plain multiplications, so the lanes need
     // no call at all. Same constants those methods use.
@@ -62,14 +65,14 @@ public class JHeSimd {
     }
 
     /**
-     * A stage that runs the lane passes, in order, over the whole lanes of a block of MIN_POINTS
-     * points or more, and scalar over everything else: shorter blocks, and the remainder beyond
-     * the last whole lane. Each pass must accept any multiple of LANES points.
+     * A stage that runs the lane passes, in order, over a block of MIN_POINTS points or more, and
+     * scalar over a shorter one. The remainder beyond the last whole lane is run in a padded copy.
+     * Each pass must accept any multiple of LANES points.
      *
      * A projection is several passes rather than one loop because C2 compiles a loop body into
      * one unit with a node budget (NodeCountInliningCutoff); past it, calls stop being inlined
      * and every vector handed to one is boxed. The passes are called from the one call site
-     * below. A projection has three, called equally often, so the site is megamorphic with no
+     * in run. A projection has three, called equally often, so the site is megamorphic with no
      * dominant receiver and C2 does not inline them: each pass is compiled, and kept within the
      * budget, on its own. With two, C2 would inline both back into one unit.
      */
@@ -80,11 +83,29 @@ public class JHeSimd {
                 return;
             }
             int whole = n - n % LANES;
-            for (int i = 0; i < passes.length; i++) {
-                passes[i].apply(xy, off, whole);
+            if (whole > 0) {
+                run(passes, xy, off, whole);
             }
-            scalar.apply(xy, off + 2 * whole, n - whole);
+            int rest = n - whole;
+            if (rest > 0) {
+                // Filled with the last point: a value the passes are known to take
+                double[] pad = PAD.get();
+                int from = off + 2 * whole;
+                System.arraycopy(xy, from, pad, 0, 2 * rest);
+                for (int i = 2 * rest; i < pad.length; i += 2) {
+                    pad[i] = pad[2 * rest - 2];
+                    pad[i + 1] = pad[2 * rest - 1];
+                }
+                run(passes, pad, 0, LANES);
+                System.arraycopy(pad, 0, xy, from, 2 * rest);
+            }
         };
+    }
+
+    private static void run(JHeStage[] passes, double[] xy, int off, int n) {
+        for (int i = 0; i < passes.length; i++) {
+            passes[i].apply(xy, off, n);
+        }
     }
 
 }

@@ -14,8 +14,8 @@ import fi.nls.hakunapi.core.projection.ProjectionTransformerFactory;
 /**
  * Each SIMD factory against the scalar factory of the same algorithm.
  *
- * A stage runs the lanes over the whole lanes of a block of JHeSimd.MIN_POINTS points or more, and the
- * scalar code over everything else: shorter blocks, and the remainder beyond the last whole lane. So the
+ * A stage runs the lanes over a block of JHeSimd.MIN_POINTS points or more, its remainder padded to whole
+ * lanes, and the scalar code over a shorter one. So the
  * same coordinates take different code depending on how many of them are handed over at once. That is
  * invisible to callers at the module's accuracy and must stay so: these tests transform identical input both
  * ways and hold the two to nanometres, far inside the module's accuracy contract.
@@ -39,7 +39,7 @@ public class JHeSimdTest {
             3873, 3874, 3875, 3876, 3877, 3878, 3879, 3880, 3881, 3882, 3883, 3884, 3885
     };
 
-    // Each SIMD factory with the scalar factory of its algorithm, which runs its short blocks and remainders
+    // Each SIMD factory with the scalar factory of its algorithm, which runs its short blocks
     private record Pair(ProjectionTransformerFactory simd, ProjectionTransformerFactory scalar,
             double deltaM, double deltaDeg) {}
 
@@ -52,7 +52,7 @@ public class JHeSimdTest {
 
     @Test
     public void testSimdAgreesWithScalarAcrossEverySupportedPair() throws Exception {
-        int n = 4 * JHeSimd.MIN_POINTS;
+        int n = 64;
 
         for (Pair p : PAIRS) {
             Random random = new Random(42);
@@ -103,9 +103,9 @@ public class JHeSimdTest {
      */
     @Test
     public void testBlockShapeAndOffsetDoNotChangeResult() throws Exception {
-        int n = 3 * JHeSimd.MIN_POINTS + JHeSimd.LANES + 1;
+        int n = 48 + JHeSimd.LANES + 1;
         int pad = 3;
-        int[] blocks = { 1, 2, JHeSimd.MIN_POINTS - 1, JHeSimd.MIN_POINTS, JHeSimd.MIN_POINTS + 1, n };
+        int[] blocks = { 1, 2, 3, 4, 5, JHeSimd.LANES, JHeSimd.LANES + 1, 2 * JHeSimd.LANES - 1, n };
 
         for (Pair p : PAIRS) {
             ProjectionTransformer simd = p.simd().getTransformer(3067, 4326);
