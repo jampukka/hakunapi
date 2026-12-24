@@ -46,6 +46,7 @@ import fi.nls.hakunapi.core.util.GetCollectionItemsUtil;
 import fi.nls.hakunapi.core.util.Links;
 import fi.nls.hakunapi.geojson.FeatureCollectionGeoJSON;
 import fi.nls.hakunapi.simple.servlet.jakarta.AbandonableOutputStream;
+import fi.nls.hakunapi.simple.servlet.jakarta.ClientGoneException;
 import fi.nls.hakunapi.simple.servlet.jakarta.ResponseUtil;
 import fi.nls.hakunapi.simple.servlet.jakarta.SimpleFeatureWriter;
 
@@ -152,7 +153,11 @@ public class GetItemsOperation implements ParametrizedOperation, DynamicResponse
                     writer.end(true, links, written);
                     body.setWritten();
                 } catch (Exception e) {
-                    LOG.warn(e.getMessage(), e);
+                    if (ClientGoneException.isIn(e)) {
+                        LOG.debug("The client left before the end of the response", e);
+                    } else {
+                        LOG.warn(e.getMessage(), e);
+                    }
                     throw new WebApplicationException("Unexpected error occured", e);
                 }
             }

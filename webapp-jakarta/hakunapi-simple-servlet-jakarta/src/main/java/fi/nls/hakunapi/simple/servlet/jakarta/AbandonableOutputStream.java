@@ -10,6 +10,8 @@ import java.io.OutputStream;
  *
  * Use {@link #abandonUnlessWritten()} as the last resource of the try that has the writer, so it runs before the
  * writer is closed.
+ *
+ * A failure to write is a {@link ClientGoneException}, to tell it from a failure to read the features.
  */
 public class AbandonableOutputStream extends FilterOutputStream {
 
@@ -32,28 +34,44 @@ public class AbandonableOutputStream extends FilterOutputStream {
     @Override
     public void write(int b) throws IOException {
         if (!abandoned) {
-            out.write(b);
+            try {
+                out.write(b);
+            } catch (IOException e) {
+                throw new ClientGoneException(e);
+            }
         }
     }
 
     @Override
     public void write(byte[] b, int off, int len) throws IOException {
         if (!abandoned) {
-            out.write(b, off, len);
+            try {
+                out.write(b, off, len);
+            } catch (IOException e) {
+                throw new ClientGoneException(e);
+            }
         }
     }
 
     @Override
     public void flush() throws IOException {
         if (!abandoned) {
-            out.flush();
+            try {
+                out.flush();
+            } catch (IOException e) {
+                throw new ClientGoneException(e);
+            }
         }
     }
 
     @Override
     public void close() throws IOException {
         if (!abandoned) {
-            out.close();
+            try {
+                out.close();
+            } catch (IOException e) {
+                throw new ClientGoneException(e);
+            }
         }
     }
 
