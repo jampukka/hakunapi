@@ -211,6 +211,20 @@ public class CogTileSourceTest {
     }
 
     @Test
+    public void aSizePackedInAnotherWayIsLeftOut() throws Exception {
+        for (int tag : new int[] { 259, 262, 317 }) { // compression, photometric, predictor
+            Map<Integer, Object> small = image(8, new int[] { 116 }, new int[] { 6 });
+            small.put(254, new int[] { 1 });
+            small.put(256, new int[] { 256 });
+            small.put(257, new int[] { 128 });
+            Map<Integer, Object> large = image(8, new int[] { 16, 0 }, new int[] { 6, 0 });
+            assertEquals(2, CogArchive.open(new Memory(tiff(false, ByteOrder.LITTLE_ENDIAN, List.of(large, small), A, A))).getLevels().size());
+            small.put(tag, new short[] { 7 });
+            assertEquals(1, CogArchive.open(new Memory(tiff(false, ByteOrder.LITTLE_ENDIAN, List.of(large, small), A, A))).getLevels().size());
+        }
+    }
+
+    @Test
     public void aFileOffTheGridIsRefused() throws Exception {
         Map<Integer, Object> off = image(50001, new int[] { 16, 0 }, new int[] { 6, 0 });
         ((double[]) off.get(33922))[3] += CELL / 32;

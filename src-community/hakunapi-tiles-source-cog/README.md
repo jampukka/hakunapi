@@ -8,8 +8,9 @@ The blocks of the file have to be the tiles of a tile matrix set: the same
 coordinate system, origin, tile size and pixel sizes. GDAL makes such files with
 the `TILING_SCHEME` option of its COG driver (`ALIGNED_LEVELS` tells how many of
 the smaller sizes are on the grid too). A size of the file that is not on the
-grid is left out, and a file none of whose sizes is on it is rejected at
-startup. The file is read in place, from disk or from a remote HTTPS URL with
+grid is left out, and so is one that is packed in another way than the full size
+(GDAL's `OVERVIEW_COMPRESS`). A file none of whose sizes is on the grid is
+rejected at startup. The file is read in place, from disk or from a remote HTTPS URL with
 range requests: its header at startup, then one range for each tile. No pixels
 are touched.
 
@@ -41,9 +42,19 @@ A mask in an image of its own is not in the tiles; an alpha band is. Where the
 file has no block there is no tile (404). Files whose bands are in blocks of
 their own, that are in strips or that are turned are rejected.
 
+### Memory
+
 A file may come from somewhere that is not trusted: its counts and sizes are
-limited before memory is taken for them (32 images, 1 million tiles in a size, tiles of
-4096 pixels and 8 MiB, 2 MiB when it is a picture).
+limited before memory is taken for them (32 images, 1 million tiles in a size,
+tiles of 4096 pixels and 8 MiB, 2 MiB when it is a picture).
+
+These are the limits of one tile. The memory of requests that are served at the
+same time is not limited here: each holds its tile in memory, a GeoTIFF twice
+while its header is put in front of it, so up to 16 MiB. The first request of a
+size also reads where its tiles are, up to about 36 MiB for a million of them, of
+which 12 MiB is kept for as long as there is memory for it. For files that are
+not your own, limit the number of concurrent requests in the servlet container
+or in a proxy in front of it.
 
 ## Usage
 

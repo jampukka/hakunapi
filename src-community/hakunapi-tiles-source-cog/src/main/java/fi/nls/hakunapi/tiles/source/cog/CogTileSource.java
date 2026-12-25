@@ -49,13 +49,21 @@ public class CogTileSource implements MapTileSource {
         for (String id : new TilesConfigParser(cfg).readTileMatrixSetIds(layerId)) {
             sets.add(tms.get(id).orElseThrow(() -> new IllegalArgumentException("tile layer " + layerId + ": unknown tile matrix set " + id)));
         }
-        RangeReader reader = url != null ? new HttpRangeReader(URI.create(url))
-                : new FileRangeReader(path != null ? path.resolveSibling(filePath) : Path.of(filePath));
+        RangeReader reader;
+        String location;
+        if (filePath != null) {
+            Path file = path != null ? path.resolveSibling(filePath) : Path.of(filePath);
+            reader = new FileRangeReader(file);
+            location = file.toString();
+        } else {
+            reader = new HttpRangeReader(URI.create(url));
+            location = url;
+        }
         try {
             CogArchive archive = CogArchive.open(reader);
             CogTileLayer layer = new CogTileLayer(layerId, title, description, this, sets, null, archive);
             archives.add(archive);
-            LOG.info("cog tile layer {} -> {} type={}", layerId, url != null ? url : filePath, archive.getMediaType());
+            LOG.info("cog tile layer {} -> {} type={}", layerId, location, archive.getMediaType());
             return layer;
         } catch (Exception e) {
             reader.close();
@@ -83,9 +91,19 @@ public class CogTileSource implements MapTileSource {
 
     @Override
     public void close() throws Exception {
+        Exception first = null;
         for (CogArchive a : archives) {
-            a.close();
+            try {
+                a.close();
+            } catch (Exception e) {
+                if (first == null) {
+                    first = e;
+                }
+            }
         }
         archives.clear();
+        if (first != null) {
+            throw first;
+        }
     }
 }

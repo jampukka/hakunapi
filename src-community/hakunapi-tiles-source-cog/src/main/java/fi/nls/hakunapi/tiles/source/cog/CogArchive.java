@@ -46,13 +46,16 @@ public final class CogArchive implements AutoCloseable {
             PREDICTOR, TILE_WIDTH, TILE_HEIGHT, TILE_OFFSETS, TILE_SIZES, EXTRA_SAMPLES, SAMPLE_FORMAT, JPEG_TABLES,
             PIXEL_SCALE, TIEPOINT, TRANSFORMATION, GEO_KEYS, GEO_DOUBLES, GEO_ASCII, NODATA);
 
+    /** What tells how the bytes of a tile are to be read, and its value when there is no such tag. */
+    private static final Map<Integer, Integer> PACKING = Map.of(COMPRESSION, 1, PREDICTOR, 1, PHOTOMETRIC, 1, PLANAR, 1, SAMPLES, 1);
+
     private static final int SHORT = 3, LONG = 4, DOUBLE = 12;
 
     /** Bytes of a value, by the type's number. */
     private static final int[] TYPE_BYTES = { 0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4, 0, 0, 8, 8, 8 };
 
-    /** {@code at}: where the values are in the file. */
-    private record Tag(int type, long count, long at) {
+    /** {@code at}: where the values are in the file. {@code inline}: those few that are in the tag itself, else null. */
+    private record Tag(int type, long count, long at, byte[] inline) {
         long bytes() {
             return count * TYPE_BYTES[type];
         }
@@ -165,11 +168,13 @@ public final class CogArchive implements AutoCloseable {
                 }
                 long n = big ? b.getLong(at + 4) : b.getInt(at + 4) & 0xFFFFFFFFL;
                 check(n > 0 && n <= MAX_TILES, n + " values in the tag " + id);
-                long where = first + at + (big ? 12 : 8);
+                int value = at + (big ? 12 : 8);
                 if (n * TYPE_BYTES[type] > (big ? 8 : 4)) {
-                    where = big ? b.getLong(at + 12) : b.getInt(at + 8) & 0xFFFFFFFFL;
+                    ifd.put(id, new Tag(type, n, big ? b.getLong(value) : b.getInt(value) & 0xFFFFFFFFL, null));
+                } else {
+                    byte[] inline = Arrays.copyOfRange(b.array(), value, value + (int) n * TYPE_BYTES[type]);
+                    ifd.put(id, new Tag(type, n, first + value, inline));
                 }
-                ifd.put(id, new Tag(type, n, where));
             }
             next = big ? b.getLong((int) count * entry) : b.getInt((int) count * entry) & 0xFFFFFFFFL;
             add(ifd);
@@ -223,6 +228,9 @@ public final class CogArchive implements AutoCloseable {
         if (!levels.isEmpty() && (subfile & 5) != 1) {
             return; // a mask, or another picture
         }
+        if (!levels.isEmpty() && !packedAsFullSize(ifd)) {
+            return; // GDAL's OVERVIEW_COMPRESS: its tiles are not of the media type, or of the header, of the others
+        }
         long w = one(ifd, WIDTH, 0), h = one(ifd, HEIGHT, 0), tw = one(ifd, TILE_WIDTH, 0), th = one(ifd, TILE_HEIGHT, 0);
         check(w > 0 && h > 0 && w <= Integer.MAX_VALUE && h <= Integer.MAX_VALUE, w + " x " + h + " pixels");
         check(tw > 0 && th > 0 && tw <= MAX_TILE_SIDE && th <= MAX_TILE_SIDE, "not in tiles, or they are too large");
@@ -232,7 +240,7 @@ public final class CogArchive implements AutoCloseable {
                 "the places of the tiles");
         if (levels.isEmpty()) {
             check(one(ifd, SAMPLES, 1) <= MAX_SAMPLES, "too many bands");
-            for (var e : ifd.entrySet()) {
+            for (Map.Entry<Integer, Tag> e : ifd.entrySet()) {
                 int id = e.getKey();
                 if (id != TILE_OFFSETS && id != TILE_SIZES && id != JPEG_TABLES) {
                     tags.put(id, bytes(e.getValue()));
@@ -248,8 +256,17 @@ public final class CogArchive implements AutoCloseable {
         levels.add(level);
     }
 
+    private boolean packedAsFullSize(Map<Integer, Tag> ifd) throws Exception {
+        for (Map.Entry<Integer, Integer> e : PACKING.entrySet()) {
+            if (one(ifd, e.getKey(), e.getValue()) != number(e.getKey(), e.getValue())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private boolean held(Tag t) {
-        return t.at + t.bytes() <= head.length;
+        return t.inline != null || t.at + t.bytes() <= head.length;
     }
 
     /** The full size first. */
@@ -330,8 +347,8 @@ public final class CogArchive implements AutoCloseable {
 
     private Places places(Level level) throws Exception {
         int n = level.getColumns() * level.getRows();
-        long[] at = numbers(read(level.offsets.at, Math.toIntExact(level.offsets.bytes())), level.offsets.type);
-        long[] size = numbers(read(level.sizes.at, Math.toIntExact(level.sizes.bytes())), level.sizes.type);
+        long[] at = numbers(read(level.offsets), level.offsets.type);
+        long[] size = numbers(read(level.sizes), level.sizes.type);
         int[] sizes = new int[n];
         for (int i = 0; i < n; i++) {
             sizes[i] = size[i] < 0 || size[i] > MAX_TILE_BYTES ? -1 : (int) size[i];
@@ -350,7 +367,7 @@ public final class CogArchive implements AutoCloseable {
         if (block.length < 4 || (block[0] & 0xFF) != 0xFF || (block[1] & 0xFF) != 0xD8) {
             throw new IOException("Not a JPEG tile");
         }
-        var out = new ByteArrayOutputStream(block.length + (shared ? tables.length : 0) + 16);
+        ByteArrayOutputStream out = new ByteArrayOutputStream(block.length + (shared ? tables.length : 0) + 16);
         out.write(block, 0, 2);
         if (rgb) {
             out.writeBytes(new byte[] { (byte) 0xFF, (byte) 0xEE, 0, 14, 'A', 'd', 'o', 'b', 'e', 0, 100, 0, 0, 0, 0, 0 });
@@ -417,7 +434,7 @@ public final class CogArchive implements AutoCloseable {
             }
             own.put(GEO_KEYS, keys);
         }
-        var data = new ByteArrayOutputStream();
+        ByteArrayOutputStream data = new ByteArrayOutputStream();
         Map<Integer, Integer> places = new TreeMap<>();
         places.put(TIEPOINT, 8);
         data.writeBytes(own.get(TIEPOINT));
@@ -465,12 +482,20 @@ public final class CogArchive implements AutoCloseable {
 
     private byte[] bytes(Tag t) throws Exception {
         check(t.bytes() <= MAX_TAG_BYTES, "a tag of " + t.bytes() + " bytes");
-        return read(t.at, (int) t.bytes());
+        return read(t);
+    }
+
+    /** All the values, whose count is to be checked before. */
+    private byte[] read(Tag t) throws Exception {
+        return t.inline != null ? t.inline : read(t.at, Math.toIntExact(t.bytes()));
     }
 
     private long one(Map<Integer, Tag> ifd, int id, long otherwise) throws Exception {
         Tag t = ifd.get(id);
-        return t == null ? otherwise : numbers(read(t.at, TYPE_BYTES[t.type]), t.type)[0];
+        if (t == null) {
+            return otherwise;
+        }
+        return numbers(t.inline != null ? t.inline : read(t.at, TYPE_BYTES[t.type]), t.type)[0];
     }
 
     private long number(int id, long otherwise) {
