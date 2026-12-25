@@ -38,18 +38,18 @@ public final class CogArchive implements AutoCloseable {
     private static final int MAX_PICTURE_BYTES = 1 << 21;
 
     private static final int SUBFILE = 254, WIDTH = 256, HEIGHT = 257, BITS = 258, COMPRESSION = 259, PHOTOMETRIC = 262,
-            SAMPLES = 277, PLANAR = 284, PREDICTOR = 317, TILE_WIDTH = 322, TILE_HEIGHT = 323, TILE_OFFSETS = 324,
+            SAMPLES = 277, PLANAR = 284, PREDICTOR = 317, COLOR_MAP = 320, TILE_WIDTH = 322, TILE_HEIGHT = 323, TILE_OFFSETS = 324,
             TILE_SIZES = 325, EXTRA_SAMPLES = 338, SAMPLE_FORMAT = 339, JPEG_TABLES = 347, PIXEL_SCALE = 33550,
             TIEPOINT = 33922, TRANSFORMATION = 34264, GEO_KEYS = 34735, GEO_DOUBLES = 34736, GEO_ASCII = 34737,
-            NODATA = 42113;
+            NODATA = 42113, LERC_PARAMETERS = 50674;
     private static final Set<Integer> READ = Set.of(SUBFILE, WIDTH, HEIGHT, BITS, COMPRESSION, PHOTOMETRIC, SAMPLES, PLANAR,
-            PREDICTOR, TILE_WIDTH, TILE_HEIGHT, TILE_OFFSETS, TILE_SIZES, EXTRA_SAMPLES, SAMPLE_FORMAT, JPEG_TABLES,
-            PIXEL_SCALE, TIEPOINT, TRANSFORMATION, GEO_KEYS, GEO_DOUBLES, GEO_ASCII, NODATA);
+            PREDICTOR, COLOR_MAP, TILE_WIDTH, TILE_HEIGHT, TILE_OFFSETS, TILE_SIZES, EXTRA_SAMPLES, SAMPLE_FORMAT, JPEG_TABLES,
+            PIXEL_SCALE, TIEPOINT, TRANSFORMATION, GEO_KEYS, GEO_DOUBLES, GEO_ASCII, NODATA, LERC_PARAMETERS);
 
     /** What tells how the bytes of a tile are to be read, and its value when there is no such tag. */
     private static final Map<Integer, Integer> PACKING = Map.of(COMPRESSION, 1, PREDICTOR, 1, PHOTOMETRIC, 1, PLANAR, 1, SAMPLES, 1);
 
-    private static final int SHORT = 3, LONG = 4, DOUBLE = 12;
+    private static final int SHORT = 3, LONG = 4, UNDEFINED = 7, DOUBLE = 12;
 
     /** Bytes of a value, by the type's number. */
     private static final int[] TYPE_BYTES = { 0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4, 0, 0, 8, 8, 8 };
@@ -185,7 +185,10 @@ public final class CogArchive implements AutoCloseable {
         long bits = number(BITS, 1);
         int packing = (int) number(COMPRESSION, 1);
         check(number(PLANAR, 1) == 1 || number(SAMPLES, 1) == 1, "bands in tiles of their own");
-        boolean jpeg = packing == 7 && bits == 8 && (photometric == 1 || photometric == 2 || photometric == 6);
+        long samples = number(SAMPLES, 1);
+        // a JPEG of four bands would be shown as CMYK, whatever they are
+        boolean jpeg = packing == 7 && bits == 8 && (samples == 1 || samples == 3)
+                && (photometric == 1 || photometric == 2 || photometric == 6);
         this.mediaType = packing == 50001 ? WEBP : jpeg ? JPEG : GEOTIFF;
 
         double[] t = doubles(TRANSFORMATION), scale = doubles(PIXEL_SCALE), tie = doubles(TIEPOINT);
@@ -410,7 +413,8 @@ public final class CogArchive implements AutoCloseable {
     private byte[] tileHeader(Level level) {
         Map<Integer, byte[]> own = new TreeMap<>();
         Map<Integer, Integer> kinds = new TreeMap<>(types);
-        for (int id : new int[] { BITS, COMPRESSION, PHOTOMETRIC, SAMPLES, PLANAR, PREDICTOR, EXTRA_SAMPLES, SAMPLE_FORMAT, GEO_KEYS, GEO_DOUBLES, GEO_ASCII, NODATA }) {
+        for (int id : new int[] { BITS, COMPRESSION, PHOTOMETRIC, SAMPLES, PLANAR, PREDICTOR, COLOR_MAP, EXTRA_SAMPLES,
+                SAMPLE_FORMAT, GEO_KEYS, GEO_DOUBLES, GEO_ASCII, NODATA, LERC_PARAMETERS }) {
             if (tags.containsKey(id)) {
                 own.put(id, tags.get(id));
             }
@@ -418,6 +422,10 @@ public final class CogArchive implements AutoCloseable {
         for (int[] v : new int[][] { { WIDTH, level.tileWidth }, { HEIGHT, level.tileHeight }, { TILE_WIDTH, level.tileWidth }, { TILE_HEIGHT, level.tileHeight }, { TILE_OFFSETS, 0 }, { TILE_SIZES, 0 } }) {
             own.put(v[0], buffer(new byte[4]).putInt(v[1]).array());
             kinds.put(v[0], LONG);
+        }
+        if (level.jpegTables != null) {
+            own.put(JPEG_TABLES, level.jpegTables);
+            kinds.put(JPEG_TABLES, UNDEFINED);
         }
         // the place is told of the corner of the tile's first pixel, also in a file that tells it of its middle
         own.put(PIXEL_SCALE, buffer(new byte[24]).putDouble(getCellX(level)).putDouble(getCellY(level)).array());

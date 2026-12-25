@@ -35,8 +35,11 @@ tiles.layers.ortho.cog.path=/data/ortho.tif
 | tiles in the file | answer |
 | --- | --- |
 | WebP | `image/webp`, the block as it is |
-| JPEG, 8 bits | `image/jpeg`, the block with the tables all the tiles share |
-| anything else (DEFLATE, LZW, ZSTD, LERC …) | `image/tiff; application=geotiff`, a GeoTIFF of the one tile: a header and the block as it is |
+| JPEG, 8 bits, 1 or 3 bands | `image/jpeg`, the block with the tables all the tiles share |
+| anything else (DEFLATE, LZW, ZSTD, LERC, JPEG of four bands …) | `image/tiff; application=geotiff`, a GeoTIFF of the one tile: a header and the block as it is |
+
+GDAL's own metadata (scale and offset of the values, names of the bands) is not in
+the GeoTIFF of a tile.
 
 A mask in an image of its own is not in the tiles; an alpha band is. Where the
 file has no block there is no tile (404). Files whose bands are in blocks of

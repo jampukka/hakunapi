@@ -285,6 +285,28 @@ public class CogTileSourceTest {
     }
 
     @Test
+    public void aTileHasWhatIsNeededToReadIt() throws Exception {
+        Map<Integer, Object> m = image(7, new int[] { 16, 0 }, new int[] { 6, 0 });
+        m.put(262, new short[] { 2 });
+        m.put(277, new short[] { 4 });
+        m.put(320, new short[] { 10, 11, 12 }); // colours of a palette
+        m.put(347, new byte[] { 20, 21, 22, 23, 24 }); // tables of JPEG
+        m.put(50674, new int[] { 4, 2 }); // what LERC is packed with
+        CogTileLayer l = layer(tiff(false, ByteOrder.LITTLE_ENDIAN, List.of(m), A));
+        Tile t = tile(l, "5", 9, 12);
+        assertEquals("image/tiff; application=geotiff", t.getMediaType()); // four bands are no picture
+        ByteBuffer b = ByteBuffer.wrap(t.getBytes()).order(ByteOrder.LITTLE_ENDIAN);
+        Map<Integer, Integer> at = new TreeMap<>();
+        int ifd = b.getInt(4);
+        for (int i = 0; i < b.getShort(ifd); i++) {
+            at.put(b.getShort(ifd + 2 + 12 * i) & 0xFFFF, b.getInt(ifd + 10 + 12 * i));
+        }
+        assertEquals(11, b.getShort(at.get(320) + 2));
+        assertEquals(24, b.get(at.get(347) + 4));
+        assertEquals(2, b.getInt(at.get(50674) + 4));
+    }
+
+    @Test
     public void aHostileFileIsRefusedBeforeMemoryIsTaken() throws Exception {
         List<Map<Integer, Object>> bad = new ArrayList<>();
         for (Object[] v : new Object[][] {
