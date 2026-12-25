@@ -15,6 +15,9 @@ implements, and a deployment adds the source modules it needs:
 Sources are discovered at runtime via `ServiceLoader`, so a source is available
 simply by being on the classpath.
 
+Sources that read a file in place share the readers of `fi.nls.hakunapi.tiles.range`:
+a `RangeReader` reads byte ranges of a local file or of a remote one over HTTP.
+
 ## Configuration
 
 Tile configuration lives in the same `.properties` file as the rest of the

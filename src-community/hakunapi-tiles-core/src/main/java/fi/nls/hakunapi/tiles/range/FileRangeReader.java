@@ -1,4 +1,4 @@
-package fi.nls.hakunapi.tiles.source.pmtiles;
+package fi.nls.hakunapi.tiles.range;
 
 import java.io.EOFException;
 import java.io.IOException;
@@ -19,7 +19,7 @@ public class FileRangeReader implements RangeReader {
         ByteBuffer buf = ByteBuffer.allocate(length);
         while (buf.hasRemaining()) {
             if (channel.read(buf, offset + buf.position()) < 0) {
-                throw new EOFException("PMTiles range past end of file: offset=" + offset + " length=" + length);
+                throw new EOFException("Range past end of file: offset=" + offset + " length=" + length);
             }
         }
         return buf.array();

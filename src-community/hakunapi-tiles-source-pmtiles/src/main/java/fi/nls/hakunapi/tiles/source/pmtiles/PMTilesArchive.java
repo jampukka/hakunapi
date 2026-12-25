@@ -12,6 +12,8 @@ import java.util.zip.GZIPInputStream;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import fi.nls.hakunapi.tiles.range.RangeReader;
+
 public class PMTilesArchive implements AutoCloseable {
     private static final int MAX_LEAF_DEPTH = 4;
     private static final long MAX_RANGE_LENGTH = 64L << 20;

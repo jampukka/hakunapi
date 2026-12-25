@@ -1,4 +1,4 @@
-package fi.nls.hakunapi.tiles.source.pmtiles;
+package fi.nls.hakunapi.tiles.range;
 
 import java.io.IOException;
 import java.net.URI;

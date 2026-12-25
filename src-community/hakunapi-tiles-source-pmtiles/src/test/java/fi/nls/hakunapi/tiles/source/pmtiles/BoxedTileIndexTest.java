@@ -10,6 +10,7 @@ import java.nio.file.Paths;
 import org.junit.Test;
 
 import fi.nls.hakunapi.tiles.TileLocator;
+import fi.nls.hakunapi.tiles.range.FileRangeReader;
 
 public class BoxedTileIndexTest {
     private static PMTilesArchive openFixture() throws Exception {
