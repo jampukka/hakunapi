@@ -8,6 +8,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -304,6 +305,21 @@ public class CogTileSourceTest {
         assertEquals(11, b.getShort(at.get(320) + 2));
         assertEquals(24, b.get(at.get(347) + 4));
         assertEquals(2, b.getInt(at.get(50674) + 4));
+    }
+
+    /** Made with GDAL 3.12 (COG, LERC_DEFLATE). GDAL read from the expected tiles the same pixels as from the file. */
+    @Test
+    public void aLercTileIsAsGdalHasReadIt() throws Exception {
+        CogTileLayer l = layer(resource("lerc.tif"));
+        assertEquals(List.of("13", "14"), List.copyOf(l.getPlaces(WEB.getId()).keySet()));
+        assertArrayEquals(resource("lerc_14_4724_9297.tif"), tile(l, "14", 4724, 9297).getBytes());
+        assertArrayEquals(resource("lerc_13_2362_4648.tif"), tile(l, "13", 2362, 4648).getBytes());
+    }
+
+    private static byte[] resource(String name) throws IOException {
+        try (InputStream in = CogTileSourceTest.class.getClassLoader().getResourceAsStream(name)) {
+            return in.readAllBytes();
+        }
     }
 
     @Test
