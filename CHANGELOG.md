@@ -48,6 +48,7 @@
 - The PostGIS and GeoPackage sources quote every table and column name in SQL, so columns with a parenthesis or a quote in the name work. A name containing `(` used to be added to the statement as is.
 - GeoPackage output quotes table, column and spatial index names in SQL. A property name containing `"` used to fail the download, or alter the statement if the name came from someone else's data.
 - The memory used for PMTiles directories is bounded, for services that open archives made by others: a directory is limited to 4 MiB and the leaf directory cache to 32 MiB.
+- A remote PMTiles archive on a server that does not support range requests is refused without reading the whole file into memory first, and a range has to arrive in 30 seconds. A server that stopped in the middle of one was waited for without a limit.
 - A response with a `Content-Length` is no longer gzipped, nor is an image other than SVG. A stored uncompressed tile went out gzipped with the uncompressed length, so the browser waited for bytes that never came. Stored uncompressed vector tiles are now sent uncompressed; store them gzipped to save transfer.
 - `Content-Encoding: gzip` is only added to a response that has an entity to encode, no longer to OPTIONS, `HEAD`, 304 or a tile the container sends itself.
 - The OpenAPI document (`/api`) is built separately for each request. Concurrent requests filled the same maps, and parameters of a collection removed at runtime stayed in the document.
