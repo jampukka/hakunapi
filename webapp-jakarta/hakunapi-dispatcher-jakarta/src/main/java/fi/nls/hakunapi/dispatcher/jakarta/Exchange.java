@@ -273,13 +273,12 @@ public class Exchange {
      * @return null if it accepts none of them
      */
     public String select(List<String> produces) {
-        return Negotiation.select(getAccept(), produces);
-    }
-
-    /** As {@link #select}, for a resource that tells with Vary that the choice was made */
-    public String selectVariant(List<String> produces) {
         varyBy(ACCEPT);
-        return select(produces);
+        if (!dispatcher.getService().getLanguages().isEmpty()) {
+            // Texts, the page of an error, and links that carry the language along
+            varyBy("Accept-Language");
+        }
+        return Negotiation.select(getAccept(), produces);
     }
 
     // ---- response ----
@@ -307,6 +306,14 @@ public class Exchange {
     /** As the entity would, for a response that has none (304) */
     public void varyByEncoding() {
         if (dispatcher.getEncoder() != null) {
+            varyBy(ACCEPT_ENCODING);
+        }
+    }
+
+    /** As {@link #varyByEncoding} for what {@link #beginEncoded} would write */
+    public void varyByStoredEncoding() {
+        ResponseEncoder encoder = dispatcher.getEncoder();
+        if (encoder != null && encoder.isStoredVarying()) {
             varyBy(ACCEPT_ENCODING);
         }
     }
@@ -387,10 +394,8 @@ public class Exchange {
     }
 
     private OutputStream beginEncoded(int status, String contentType, String contentEncoding, int length) throws Exception {
+        varyByStoredEncoding();
         ResponseEncoder encoder = dispatcher.getEncoder();
-        if (encoder != null && encoder.isStoredVarying()) {
-            varyByEncoding();
-        }
         boolean decompress = encoder != null && GZIP.equals(contentEncoding)
                 && !Negotiation.acceptsGzip(request.getHeaders(ACCEPT_ENCODING));
         if (!decompress) {

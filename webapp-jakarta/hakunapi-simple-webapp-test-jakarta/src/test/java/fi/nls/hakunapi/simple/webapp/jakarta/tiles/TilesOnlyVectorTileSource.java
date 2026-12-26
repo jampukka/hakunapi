@@ -41,7 +41,8 @@ public class TilesOnlyVectorTileSource implements VectorTileSource {
     public Optional<Tile> getTile(VectorTileLayer layer, String tileMatrixSetId, String tileMatrix,
             long tileRow, long tileCol, List<FeatureType> collections, String mediaType,
             Map<String, String> requestParams) {
+        // Those of zoom 1 are told to be compressed
         return Optional.of(new BytesTile(tileMatrixSetId, tileMatrix, tileRow, tileCol,
-                layer.getMediaTypes().get(0), new byte[] { 1, 2, 3 }));
+                layer.getMediaTypes().get(0), "1".equals(tileMatrix) ? "gzip" : null, new byte[] { 1, 2, 3 }));
     }
 }

@@ -136,6 +136,9 @@ class TileRoutes {
             ex.setHeader("ETag", tile.etag);
             int status = Preconditions.evaluate(ex.getRequest(), tile.etag);
             if (status != 0) {
+                if (tile.range == null && tile.contentEncoding != null) {
+                    ex.varyByStoredEncoding();
+                }
                 ex.begin(status);
                 return;
             }

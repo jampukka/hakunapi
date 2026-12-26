@@ -9,10 +9,10 @@ The API of a Hakunapi service as one plain `HttpServlet`, without JAX-RS (Jersey
 | in an application | `*Impl` classes in a `ResourceConfig` | `DispatcherServlet` |
 
 Both read the same configuration file. An `Accept-Language`, `If-None-Match` or `If-Match` that does not parse is ignored
-here (JAX-RS: 500), and `Vary` of the items has every request header they were negotiated by, also in a 304 (JAX-RS: no
-`Accept` for a collection with an `ETag` in a service with languages). Other differences in what they answer: a method other than `GET`, `HEAD` and `OPTIONS`
-gets a 405 (JAX-RS: 500), and `/`, `/collections` and `/api` answer `Accept: */*` always with HTML when the service has
-it (JAX-RS: HTML or JSON, by the order the JVM happens to give the methods of a class in).
+here (JAX-RS: 500). `Vary` has every request header that the response was negotiated by, also in a 304 (JAX-RS: only
+`Accept-Encoding` for what is not items, and no `Accept` for the items of a collection with an `ETag` in a service with
+languages). Other differences in what they answer: a method other than `GET`, `HEAD` and `OPTIONS` gets a 405
+(JAX-RS: 500), and `/`, `/collections` and `/api` answer `Accept: */*` always with HTML when the service has it (JAX-RS: HTML or JSON, by the order the JVM happens to give the methods of a class in).
 
 ## In an application
 

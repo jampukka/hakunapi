@@ -9,6 +9,8 @@ import jakarta.servlet.ServletContextEvent;
 import fi.nls.hakunapi.core.FeatureServiceConfig;
 import fi.nls.hakunapi.dispatcher.jakarta.DispatcherConfig;
 import fi.nls.hakunapi.dispatcher.jakarta.DispatcherServlet;
+import fi.nls.hakunapi.dispatcher.jakarta.GzipEncoder;
+import fi.nls.hakunapi.dispatcher.jakarta.ResponseEncoder;
 import fi.nls.hakunapi.dispatcher.jakarta.ServiceContextListener;
 import fi.nls.hakunapi.simple.webapp.jakarta.HakunaTestServletContext;
 
@@ -19,11 +21,16 @@ class TestDispatcher {
 
     /** @param config directory of the hakuna.properties, in the test resources */
     TestDispatcher(String config) {
+        this(config, new GzipEncoder());
+    }
+
+    TestDispatcher(String config, ResponseEncoder encoder) {
         File file = new File(getClass().getClassLoader().getResource(config + "/hakuna.properties").getFile());
         System.setProperty("hakuna.config.path", file.getParentFile().getAbsolutePath() + "/");
         HakunaTestServletContext sc = new HakunaTestServletContext();
         new ServiceContextListener().contextInitialized(new ServletContextEvent(sc));
-        servlet = new DispatcherServlet(new DispatcherConfig((FeatureServiceConfig) sc.getAttribute("hakunaService")));
+        servlet = new DispatcherServlet(new DispatcherConfig((FeatureServiceConfig) sc.getAttribute("hakunaService"))
+                .setEncoder(encoder));
     }
 
     /** @param path with the query string, if there is one */

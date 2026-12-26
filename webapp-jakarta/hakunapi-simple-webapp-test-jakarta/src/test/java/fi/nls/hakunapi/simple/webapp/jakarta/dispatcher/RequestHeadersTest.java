@@ -9,7 +9,9 @@ import java.util.Map;
 import org.junit.Before;
 import org.junit.Test;
 
-/** Headers of items with an ETag, in a service with the languages en and fi */
+import fi.nls.hakunapi.dispatcher.jakarta.GzipEncoder;
+
+/** Headers that choose a response, mostly in a service with the languages en and fi */
 public class RequestHeadersTest {
 
     private static final String ITEMS = "/collections/versioned/items";
@@ -50,6 +52,43 @@ public class RequestHeadersTest {
         assertEquals(all, unchanged.getHeaders().get("Vary"));
         assertEquals(406, dispatcher.get(ITEMS, Map.of("Accept", List.of("image/png"))).getStatus());
         assertEquals(all, dispatcher.get(ITEMS, Map.of("Accept", List.of("image/png"))).getHeaders().get("Vary"));
+    }
+
+    @Test
+    public void testVaryOfDocuments() throws Exception {
+        List<String> all = List.of("Accept", "Accept-Language", "Accept-Encoding");
+        String collection = "/collections/plain";
+        for (String accept : new String[] { "*/*", "application/json", "text/html", "image/png" }) {
+            for (String path : new String[] { "/", "/conformance", "/api", "/functions", "/collections", collection,
+                    collection + "/queryables", collection + "/schema", "/collections/nope" }) {
+                assertEquals(path + " " + accept, all, dispatcher.get(path, Map.of("Accept", List.of(accept))).getHeaders().get("Vary"));
+            }
+        }
+        dispatcher = new TestDispatcher("hakuna_tiles_only");
+        assertEquals(List.of("Accept", "Accept-Encoding"), dispatcher.get("/tiles", Map.of()).getHeaders().get("Vary"));
+    }
+
+    @Test
+    public void testVaryOfUnchangedTile() throws Exception {
+        GzipEncoder varying = new GzipEncoder() {
+            @Override
+            public boolean isStoredVarying() {
+                return true;
+            }
+        };
+        assertVaryOfTile(null, new GzipEncoder(), "/tiles/WebMercatorQuad/1/0/0");
+        assertVaryOfTile(List.of("Accept-Encoding"), varying, "/tiles/WebMercatorQuad/1/0/0");
+        assertVaryOfTile(null, varying, "/tiles/WebMercatorQuad/0/0/0");
+    }
+
+    private void assertVaryOfTile(List<String> expected, GzipEncoder encoder, String path) throws Exception {
+        dispatcher = new TestDispatcher("hakuna_tiles_only", encoder);
+        FakeHttpServletResponse tile = dispatcher.get(path, Map.of("Accept-Encoding", List.of("gzip")));
+        assertEquals(200, tile.getStatus());
+        assertEquals(expected, tile.getHeaders().get("Vary"));
+        FakeHttpServletResponse unchanged = dispatcher.get(path, Map.of("If-None-Match", tile.getHeaders().get("ETag")));
+        assertEquals(304, unchanged.getStatus());
+        assertEquals(expected, unchanged.getHeaders().get("Vary"));
     }
 
     private static String body(FakeHttpServletResponse response) {

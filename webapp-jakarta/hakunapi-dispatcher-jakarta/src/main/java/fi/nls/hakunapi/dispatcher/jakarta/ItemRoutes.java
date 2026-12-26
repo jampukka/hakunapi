@@ -232,7 +232,7 @@ public class ItemRoutes {
             if (extension instanceof ItemsProvider provider) {
                 ItemsProvider.Answer answer;
                 try {
-                    answer = provider.getItems(service, collectionId, itemId, ex.getServiceRequest(), ex::selectVariant);
+                    answer = provider.getItems(service, collectionId, itemId, ex.getServiceRequest(), ex::select);
                 } catch (IllegalArgumentException e) {
                     dispatcher.error(ex, 400, e.getMessage());
                     return;
@@ -310,11 +310,7 @@ public class ItemRoutes {
         for (OutputFormat format : formats) {
             types.add(format.getMimeType());
         }
-        String type = ex.selectVariant(types);
-        if (!service.getLanguages().isEmpty()) {
-            // Texts of a page, and links that carry the language along
-            ex.varyBy("Accept-Language");
-        }
+        String type = ex.select(types);
         for (OutputFormat format : formats) {
             if (format.getMimeType().equals(type)) {
                 return format;
