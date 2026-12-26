@@ -18,19 +18,24 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 
-import fi.nls.hakunapi.core.FeatureType;
 import fi.nls.hakunapi.core.FeatureServiceConfig;
+import fi.nls.hakunapi.core.FeatureType;
 import fi.nls.hakunapi.core.operation.DynamicPathOperation;
 import fi.nls.hakunapi.core.param.APIParam;
 import fi.nls.hakunapi.core.param.LangParam;
-import fi.nls.hakunapi.core.property.HakunaProperty;
 import fi.nls.hakunapi.core.schemas.Queryables;
+import fi.nls.hakunapi.core.service.CollectionService;
+import fi.nls.hakunapi.core.service.Localized;
+import fi.nls.hakunapi.core.service.ServiceRequest;
 import fi.nls.hakunapi.html.model.HTMLContext;
 import fi.nls.hakunapi.simple.servlet.jakarta.MediaTypes;
 
+/**
+ * The lang parameters are declared for OpenAPI30Generator; the service reads
+ * lang off the ServiceRequest.
+ */
 @Path("/collections/{collectionId}/queryables")
 public class GetCollectionQueryablesImpl implements DynamicPathOperation {
-
 
     @Inject
     private FeatureServiceConfig service;
@@ -58,33 +63,8 @@ public class GetCollectionQueryablesImpl implements DynamicPathOperation {
             @QueryParam("lang") @ParamClass(LangParam.class) String langParam,
             @Context UriInfo uriInfo,
             @Context HttpHeaders headers) {
-        String lang = OperationUtil.resolveLang(service, langParam, headers);
-        Queryables queryables = toQueryables(collectionId, lang, headers);
-
-        Response.ResponseBuilder rb = Response.ok(queryables);
-        if (lang != null) {
-            rb.header("Content-Language", lang);
-        }
-        return rb.build();
-    }
-
-    /**
-     * The queryable property names are identifiers rather than linguistic text,
-     * but the collection title and description this document carries are the
-     * same descriptive elements /collections/{collectionId} localizes, so they
-     * are read through the localized service.
-     */
-    private Queryables toQueryables(String collectionId, String lang, HttpHeaders headers) {
-        FeatureType ft = service.localized(lang).getCollection(collectionId);
-        if (ft == null) {
-            throw new NotFoundException("Unknown collection");
-        }
-        String id = String.format("%s/collections/%s/queryables", service.getCurrentServerURL(headers::getHeaderString), collectionId);
-        Queryables queryables = new Queryables(ft.getName(), id, ft.getTitle(), ft.getDescription());
-        for (HakunaProperty queryable : ft.getQueryableProperties()) {
-            queryables.addProperty(queryable.getName(), queryable.getSchema());
-        }
-        return queryables;
+        Localized<Queryables> queryables = get(collectionId, OperationUtil.toServiceRequest(uriInfo, headers));
+        return OperationUtil.ok(queryables.content(), queryables.lang());
     }
 
     @GET
@@ -97,22 +77,24 @@ public class GetCollectionQueryablesImpl implements DynamicPathOperation {
             @QueryParam("lang") @ParamClass(LangParam.class) String langParam,
             @Context UriInfo uriInfo,
             @Context HttpHeaders headers) {
-        String lang = OperationUtil.resolveLang(service, langParam, headers);
-        Queryables queryables = toQueryables(collectionId, lang, headers);
-
-        String basePath = service.getCurrentServerURL(headers::getHeaderString);
-        HTMLContext<Queryables> html = new HTMLContext<>(service.localized(lang), basePath, queryables, lang,
-                service.getLanguages());
-
+        ServiceRequest request = OperationUtil.toServiceRequest(uriInfo, headers);
+        Localized<Queryables> queryables = get(collectionId, request);
+        HTMLContext<Queryables> html = new HTMLContext<>(service.localized(queryables.lang()),
+                new CollectionService(service).getServerUrl(request),
+                queryables.content(), queryables.lang(), queryables.available());
         // GenericEntity preserves HTMLContext<Queryables> as a ParameterizedType.
         // HTMLMessageBodyWriter picks the template off that type argument, so a
         // bare Response.ok(html) erases it and no writer matches.
-        Response.ResponseBuilder rb = Response.ok(new GenericEntity<HTMLContext<Queryables>>(html) {
-        });
-        if (lang != null) {
-            rb.header("Content-Language", lang);
+        return OperationUtil.ok(new GenericEntity<HTMLContext<Queryables>>(html) {
+        }, queryables.lang());
+    }
+
+    private Localized<Queryables> get(String collectionId, ServiceRequest request) {
+        Localized<Queryables> queryables = new CollectionService(service).getQueryables(collectionId, request);
+        if (queryables == null) {
+            throw new NotFoundException("Unknown collection");
         }
-        return rb.build();
+        return queryables;
     }
 
 }

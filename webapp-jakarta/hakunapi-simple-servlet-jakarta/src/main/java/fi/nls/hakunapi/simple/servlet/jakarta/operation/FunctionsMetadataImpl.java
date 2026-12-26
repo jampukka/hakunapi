@@ -8,6 +8,7 @@ import jakarta.ws.rs.core.MediaType;
 
 import fi.nls.hakunapi.core.FeatureServiceConfig;
 import fi.nls.hakunapi.core.schemas.FunctionsContent;
+import fi.nls.hakunapi.core.service.CapabilitiesService;
 
 @Path("/functions")
 public class FunctionsMetadataImpl {
@@ -18,7 +19,7 @@ public class FunctionsMetadataImpl {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     public FunctionsContent handle() {
-        return service.getFunctions();
+        return new CapabilitiesService(service).getFunctions();
     }
 
 }

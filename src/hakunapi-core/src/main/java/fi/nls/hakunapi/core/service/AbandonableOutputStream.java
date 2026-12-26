@@ -1,4 +1,4 @@
-package fi.nls.hakunapi.simple.servlet.jakarta;
+package fi.nls.hakunapi.core.service;
 
 import java.io.FilterOutputStream;
 import java.io.IOException;

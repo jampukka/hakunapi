@@ -1,4 +1,4 @@
-package fi.nls.hakunapi.simple.servlet.jakarta;
+package fi.nls.hakunapi.core.service;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;

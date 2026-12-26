@@ -33,27 +33,33 @@ public class HakunaTestSourceValueProvider implements ValueProvider {
 
 	@Override
 	public Boolean getBoolean(int i) {
-		return (Boolean) _getObject(i);
+		Object v = _getObject(i);
+		// Testdata from the config is all text
+		return v instanceof String s ? Boolean.valueOf(s) : (Boolean) v;
 	}
 
 	@Override
 	public Integer getInt(int i) {
-		return (Integer) _getObject(i);
+		Object v = _getObject(i);
+		return v instanceof String s ? Integer.valueOf(s) : (Integer) v;
 	}
 
 	@Override
 	public Long getLong(int i) {
-		return (Long) _getObject(i);
+		Object v = _getObject(i);
+		return v instanceof String s ? Long.valueOf(s) : (Long) v;
 	}
 
 	@Override
 	public Float getFloat(int i) {
-		return (Float) _getObject(i);
+		Object v = _getObject(i);
+		return v instanceof String s ? Float.valueOf(s) : (Float) v;
 	}
 
 	@Override
 	public Double getDouble(int i) {
-		return (Double) _getObject(i);
+		Object v = _getObject(i);
+		return v instanceof String s ? Double.valueOf(s) : (Double) v;
 	}
 
 	@Override
