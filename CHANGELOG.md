@@ -55,6 +55,7 @@
 - PMTiles vector tiles: TileJSON and tileset metadata give the name of the layer inside the tiles, from the archive's metadata or the new `pmtiles.layer` setting, instead of the collection id.
 - The HTML page of a collection without features no longer links to items, queryables and schema.
 - A query that fails in the middle is no longer a response that looks complete (PostGIS, GeoPackage and FlatGeobuf sources). Before anything has been sent it is an error: 504 when the query ran out of time, 503 with `Retry-After` when the database or the connection pool is overloaded, otherwise 500. After that the connection is cut. A proxy in front should use HTTP/1.1, as HTTP/1.0 cannot tell a cut connection from the end of the response.
+- A client that leaves before the end of an items response is logged at `DEBUG` instead of `WARN`: a map does so whenever it is moved. Jersey still logs it at `ERROR` (`org.glassfish.jersey.server.ServerRuntime$Responder`).
 - A GeoPackage or HTML response that could not be written completely fails instead of being sent as it is.
 - 500 responses no longer have the message of the exception, which could tell a file's address or SQL. It is in the log.
 - `lang` is accepted on the items also when the service declares no languages, as on the metadata pages.

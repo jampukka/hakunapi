@@ -10,7 +10,7 @@ import fi.nls.hakunapi.core.ValueProvider;
 import fi.nls.hakunapi.core.request.GetFeatureCollection;
 import fi.nls.hakunapi.core.request.GetFeatureRequest;
 
-/** Fails when the feature after the last one is asked for. The name of the collection tells how. */
+/** Fails when the feature after the last one is asked for. The name of the collection tells how; "working" does not. */
 public class HakunaFailingTestSource extends HakunaTestSource {
 
     @Override
@@ -44,12 +44,18 @@ public class HakunaFailingTestSource extends HakunaTestSource {
 
         @Override
         public int getNumberMatched(GetFeatureRequest request, GetFeatureCollection col) throws Exception {
+            if ("working".equals(collection)) {
+                return producer.getNumberMatched(request, col);
+            }
             throw failure(collection);
         }
 
         @Override
         public FeatureStream getFeatures(GetFeatureRequest request, GetFeatureCollection col) throws Exception {
             FeatureStream features = producer.getFeatures(request, col);
+            if ("working".equals(collection)) {
+                return features;
+            }
             return new FeatureStream() {
                 @Override
                 public boolean hasNext() {
