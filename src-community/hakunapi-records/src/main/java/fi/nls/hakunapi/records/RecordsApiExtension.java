@@ -4,12 +4,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-
-import jakarta.ws.rs.core.HttpHeaders;
-import jakarta.ws.rs.core.Request;
-import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.SecurityContext;
-import jakarta.ws.rs.core.UriInfo;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,19 +13,25 @@ import fi.nls.hakunapi.core.ConformanceClass;
 import fi.nls.hakunapi.core.FeatureServiceConfig;
 import fi.nls.hakunapi.core.FeatureType;
 import fi.nls.hakunapi.core.extension.ApiExtension;
+import fi.nls.hakunapi.core.extension.ItemsProvider;
 import fi.nls.hakunapi.core.extension.RequestContext;
+import fi.nls.hakunapi.core.operation.ApiPath;
 import fi.nls.hakunapi.core.operation.OperationImpl;
 import fi.nls.hakunapi.core.schemas.CollectionInfo;
 import fi.nls.hakunapi.core.schemas.Crs;
 import fi.nls.hakunapi.core.schemas.Extent;
 import fi.nls.hakunapi.core.schemas.Link;
 import fi.nls.hakunapi.core.schemas.SpatialExtent;
+import fi.nls.hakunapi.core.service.ServiceRequest;
 import fi.nls.hakunapi.core.util.Links;
+import fi.nls.hakunapi.dispatcher.jakarta.Dispatcher;
+import fi.nls.hakunapi.dispatcher.jakarta.ItemRoutes;
+import fi.nls.hakunapi.dispatcher.jakarta.Route;
+import fi.nls.hakunapi.dispatcher.jakarta.RouteProvider;
 import fi.nls.hakunapi.simple.servlet.jakarta.MediaTypes;
-import fi.nls.hakunapi.simple.servlet.jakarta.operation.CollectionItemsProvider;
 
 /** OGC API - Records, Searchable Catalog: the catalogs of a {@link RecordSource} as collections of the service */
-public class RecordsApiExtension implements ApiExtension, CollectionItemsProvider {
+public class RecordsApiExtension implements ApiExtension, ItemsProvider, RouteProvider {
 
     private static final Logger LOG = LoggerFactory.getLogger(RecordsApiExtension.class);
 
@@ -86,6 +87,29 @@ public class RecordsApiExtension implements ApiExtension, CollectionItemsProvide
         return List.of(
                 new OperationImpl(new GetRecordOperation(), featuresPublished ? RecordPath.class : RecordResource.class),
                 new OperationImpl(new GetRecordsOperation(), featuresPublished ? RecordsPath.class : RecordsResource.class));
+    }
+
+    /** None when there are features, whose paths are the same: they pass on the requests for records */
+    @Override
+    public List<Route> getRoutes(Dispatcher dispatcher) {
+        if (featuresPublished) {
+            return List.of();
+        }
+        return List.of(
+                new Route(RecordsPath.PATH, ex -> ItemRoutes.itemsOfExtension(dispatcher, ex, ex.getPathParam("catalogId"), null)),
+                new Route(RecordPath.PATH,
+                        ex -> ItemRoutes.itemsOfExtension(dispatcher, ex, ex.getPathParam("catalogId"), ex.getPathParam("recordId"))));
+    }
+
+    @Override
+    public List<ApiPath> getApiPaths(FeatureServiceConfig service) {
+        RecordPath record = new RecordPath();
+        RecordsPath records = new RecordsPath();
+        return List.of(
+                new ApiPath(RecordPath.PATH, new GetRecordOperation(), record.getResponsesByContentType(service),
+                        record.getParameters(RecordPath.PATH, service)),
+                new ApiPath(RecordsPath.PATH, new GetRecordsOperation(), records.getResponsesByContentType(service),
+                        records.getParameters(RecordsPath.PATH, service)));
     }
 
     @Override
@@ -157,15 +181,9 @@ public class RecordsApiExtension implements ApiExtension, CollectionItemsProvide
     }
 
     @Override
-    public Response getItems(FeatureServiceConfig service, String collectionId, UriInfo uriInfo, Request request,
-            HttpHeaders headers, SecurityContext security) {
-        return responder.getItems(service, collectionId, uriInfo, request, headers, security);
-    }
-
-    @Override
-    public Response getItem(FeatureServiceConfig service, String collectionId, String itemId, UriInfo uriInfo,
-            Request request, HttpHeaders headers, SecurityContext security) {
-        return responder.getItem(service, collectionId, itemId, uriInfo, request, headers, security);
+    public Answer getItems(FeatureServiceConfig service, String collectionId, String itemId, ServiceRequest request,
+            Function<List<String>, String> negotiation) {
+        return responder.answer(service, collectionId, itemId, request, negotiation);
     }
 
     @Override

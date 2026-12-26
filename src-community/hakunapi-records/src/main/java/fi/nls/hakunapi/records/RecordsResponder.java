@@ -6,34 +6,25 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
-import jakarta.ws.rs.BadRequestException;
-import jakarta.ws.rs.core.HttpHeaders;
-import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.MultivaluedMap;
-import jakarta.ws.rs.core.Request;
-import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.Response.ResponseBuilder;
-import jakarta.ws.rs.core.Response.Status;
-import jakarta.ws.rs.core.SecurityContext;
-import jakarta.ws.rs.core.UriInfo;
-import jakarta.ws.rs.core.Variant;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import fi.nls.hakunapi.core.FeatureServiceConfig;
 import fi.nls.hakunapi.core.MetadataFormat;
+import fi.nls.hakunapi.core.extension.ItemsProvider.Answer;
 import fi.nls.hakunapi.core.extension.RequestContext;
 import fi.nls.hakunapi.core.i18n.LangNegotiation;
 import fi.nls.hakunapi.core.param.APIParam;
 import fi.nls.hakunapi.core.param.LangParam;
+import fi.nls.hakunapi.core.schemas.FeaturesException;
 import fi.nls.hakunapi.core.schemas.Link;
+import fi.nls.hakunapi.core.service.CollectionService;
+import fi.nls.hakunapi.core.service.ServiceRequest;
 import fi.nls.hakunapi.core.util.Links;
 import fi.nls.hakunapi.html.model.HTMLContext;
 import fi.nls.hakunapi.simple.servlet.jakarta.MediaTypes;
-import fi.nls.hakunapi.simple.servlet.jakarta.ResponseUtil;
-import fi.nls.hakunapi.simple.servlet.jakarta.operation.OperationUtil;
 
 /** Answers /collections/{catalogId}/items and /collections/{catalogId}/items/{recordId} */
 public class RecordsResponder {
@@ -44,12 +35,14 @@ public class RecordsResponder {
     /** Req 55 D of the standard has ogc-catalog here, but its tests A.11 and A.29 look for this */
     public static final String RECORD_PROFILE = "http://www.opengis.net/def/profile/OGC/0/ogc-record";
 
+    private static final String JSON = "application/json";
+    private static final String HTML = "text/html";
+
     private static final String F = "f";
     private static final String F_JSON = "json";
     private static final String F_GEOJSON = "geojson";
     private static final String F_HTML = "html";
 
-    private static final MediaType GEOJSON_TYPE = MediaType.valueOf(GEOJSON);
 
     private final RecordSource source;
     private final RecordsHtml html = new RecordsHtml();
@@ -63,51 +56,57 @@ public class RecordsResponder {
         return service.getMetadataFormats().contains(MetadataFormat.HTML) ? List.of(F_JSON, F_HTML) : List.of(F_JSON);
     }
 
-    /** @return null if there is no such catalog for the one asking */
-    public Response getItems(FeatureServiceConfig service, String catalogId, UriInfo uriInfo, Request request,
-            HttpHeaders headers, SecurityContext security) {
-        return answer(service, catalogId, null, uriInfo, request, headers, security);
-    }
-
-    /** @return null if there is no such catalog for the one asking */
-    public Response getItem(FeatureServiceConfig service, String catalogId, String recordId, UriInfo uriInfo,
-            Request request, HttpHeaders headers, SecurityContext security) {
-        return answer(service, catalogId, recordId, uriInfo, request, headers, security);
-    }
-
-    private Response answer(FeatureServiceConfig service, String catalogId, String recordId, UriInfo uriInfo,
-            Request request, HttpHeaders headers, SecurityContext security) {
-        ResponseBuilder response;
+    /**
+     * @param recordId null for the records of the catalog
+     * @param negotiation gives the one of media types that the client prefers, null if it accepts none of them
+     * @return null if there is no such catalog for the one asking
+     */
+    public Answer answer(FeatureServiceConfig service, String catalogId, String recordId, ServiceRequest request,
+            Function<List<String>, String> negotiation) {
+        Answer answer;
         try {
-            RequestContext context = OperationUtil.getRequestContext(service, uriInfo, headers, security);
+            RequestContext context = new CollectionService(service).toExtensionRequest(request);
             Catalog catalog = getCatalog(context, catalogId);
             if (catalog == null) {
                 return null;
             }
             Map<String, String> params = getParams(service, recordId == null ? RecordsParams.ITEMS : RecordsParams.ITEM,
-                    uriInfo.getQueryParameters());
-            String format = getFormat(service, params.get(F), request);
+                    request.queryParameters());
+            String format = getFormat(service, params.get(F), negotiation);
             if (format == null) {
-                response = error(Status.NOT_ACCEPTABLE, "HTTP 406 Not Acceptable");
+                answer = error(406, "HTTP 406 Not Acceptable");
             } else if (recordId == null) {
-                response = getRecords(service, context, catalog, params, format);
+                answer = getRecords(service, context, catalog, params, format);
             } else {
-                response = getRecord(service, context, catalog, recordId, params, format);
+                answer = getRecord(service, context, catalog, recordId, params, format);
             }
-        } catch (BadRequestException e) {
-            response = error(Status.BAD_REQUEST, e.getMessage());
         } catch (Exception e) {
-            LOG.warn(e.getMessage(), e);
-            response = error(Status.INTERNAL_SERVER_ERROR, "Unexpected error occured");
+            if (isBadRequest(e)) {
+                answer = error(400, e.getMessage());
+            } else {
+                LOG.warn(e.getMessage(), e);
+                answer = error(500, "Unexpected error occured");
+            }
         }
         if (!source.isPublic()) {
-            response.header(HttpHeaders.CACHE_CONTROL, "private");
+            answer.headers().put("Cache-Control", "private");
         }
-        return response.header(HttpHeaders.VARY, "Accept, Accept-Language").build();
+        answer.headers().put("Vary", "Accept, Accept-Language");
+        return answer;
     }
 
-    private static ResponseBuilder error(Status status, String message) {
-        return Response.fromResponse(ResponseUtil.exception(status, message));
+    /** A source written for the JAX-RS resources may throw the exception of JAX-RS, which there may be no class for here */
+    private static boolean isBadRequest(Exception e) {
+        for (Class<?> c = e.getClass(); c != null; c = c.getSuperclass()) {
+            if (c == BadRequestException.class || c.getName().equals("jakarta.ws.rs.BadRequestException")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Answer error(int status, String message) {
+        return new Answer(status, JSON, new FeaturesException(status, message), new LinkedHashMap<>());
     }
 
     private Catalog getCatalog(RequestContext context, String catalogId) throws Exception {
@@ -120,11 +119,12 @@ public class RecordsResponder {
     }
 
     private static Map<String, String> getParams(FeatureServiceConfig service, List<APIParam> known,
-            MultivaluedMap<String, String> query) throws BadRequestException {
+            Map<String, List<String>> query) throws BadRequestException {
         Map<String, String> params = new LinkedHashMap<>();
-        for (String name : query.keySet()) {
-            String value = query.getFirst(name);
-            if (query.get(name).size() > 1) {
+        for (Map.Entry<String, List<String>> entry : query.entrySet()) {
+            String name = entry.getKey();
+            String value = entry.getValue().get(0);
+            if (entry.getValue().size() > 1) {
                 throw new BadRequestException(String.format("Parameter '%s' is given more than once", name));
             }
             if (value == null || value.isEmpty()) {
@@ -140,7 +140,7 @@ public class RecordsResponder {
     }
 
     /** @return F_JSON or F_HTML, null if the client accepts neither */
-    private static String getFormat(FeatureServiceConfig service, String f, Request request) {
+    private static String getFormat(FeatureServiceConfig service, String f, Function<List<String>, String> negotiation) {
         List<String> formats = getFormats(service);
         if (f != null) {
             String format = F_GEOJSON.equals(f) ? F_JSON : f;
@@ -149,21 +149,21 @@ public class RecordsResponder {
             }
             return format;
         }
-        List<Variant> variants = new ArrayList<>();
-        variants.add(new Variant(GEOJSON_TYPE, (String) null, null));
+        List<String> types = new ArrayList<>();
+        types.add(GEOJSON);
         // For a client that asks for plain JSON. It gets GeoJSON, which is that too
-        variants.add(new Variant(MediaType.APPLICATION_JSON_TYPE, (String) null, null));
+        types.add(JSON);
         if (formats.contains(F_HTML)) {
-            variants.add(new Variant(MediaType.TEXT_HTML_TYPE, (String) null, null));
+            types.add(HTML);
         }
-        Variant best = request.selectVariant(variants);
-        if (best == null) {
+        String type = negotiation.apply(types);
+        if (type == null) {
             return null;
         }
-        return MediaType.TEXT_HTML_TYPE.equals(best.getMediaType()) ? F_HTML : F_JSON;
+        return HTML.equals(type) ? F_HTML : F_JSON;
     }
 
-    private ResponseBuilder getRecords(FeatureServiceConfig service, RequestContext context, Catalog catalog,
+    private Answer getRecords(FeatureServiceConfig service, RequestContext context, Catalog catalog,
             Map<String, String> params, String format) throws Exception {
         RecordQuery query;
         try {
@@ -202,7 +202,7 @@ public class RecordsResponder {
         return toResponse(service, context, catalog, params, format, "records.ftl", json, page.language());
     }
 
-    private ResponseBuilder getRecord(FeatureServiceConfig service, RequestContext context, Catalog catalog,
+    private Answer getRecord(FeatureServiceConfig service, RequestContext context, Catalog catalog,
             String recordId, Map<String, String> params, String format) throws Exception {
         CatalogRecord record;
         try {
@@ -212,7 +212,7 @@ public class RecordsResponder {
             record = null;
         }
         if (record == null) {
-            return error(Status.NOT_FOUND, "Record not found");
+            return error(404, "Record not found");
         }
         String path = getRecordPath(Links.getItemsPath(context.baseUrl(), catalog.id()), recordId);
         Map<String, Object> json = RecordsJson.toFeature(record,
@@ -221,10 +221,13 @@ public class RecordsResponder {
         return toResponse(service, context, catalog, params, format, "record.ftl", json, lang);
     }
 
-    private ResponseBuilder toResponse(FeatureServiceConfig service, RequestContext context, Catalog catalog,
+    private Answer toResponse(FeatureServiceConfig service, RequestContext context, Catalog catalog,
             Map<String, String> params, String format, String template, Map<String, Object> json, String lang)
             throws Exception {
-        ResponseBuilder response;
+        Map<String, String> headers = new LinkedHashMap<>();
+        if (lang != null) {
+            headers.put("Content-Language", lang);
+        }
         if (F_HTML.equals(format)) {
             Map<String, Object> model = new LinkedHashMap<>();
             model.put("catalogId", catalog.id());
@@ -235,14 +238,9 @@ public class RecordsResponder {
             String serviceLang = LangNegotiation.resolve(service.getLanguages(), null, context.languages());
             HTMLContext<Map<String, Object>> page = new HTMLContext<>(service.localized(serviceLang), context.baseUrl(),
                     model, lang == null ? serviceLang : lang, List.of());
-            response = Response.ok(html.render(service, template, page), MediaType.TEXT_HTML_TYPE.withCharset("UTF-8"));
-        } else {
-            response = Response.ok(RecordsJson.toBytes(json), GEOJSON_TYPE);
+            return new Answer(200, "text/html;charset=UTF-8", html.render(service, template, page), headers);
         }
-        if (lang != null) {
-            response.header(HttpHeaders.CONTENT_LANGUAGE, lang);
-        }
-        return response;
+        return new Answer(200, GEOJSON, RecordsJson.toBytes(json), headers);
     }
 
     private static List<Link> getOwnLinks(FeatureServiceConfig service, RequestContext context, Catalog catalog,
@@ -257,7 +255,7 @@ public class RecordsResponder {
             }
         }
         links.add(getCatalogLink(service, context, catalog, params));
-        links.add(new Link(RECORD_PROFILE, "profile", MediaType.TEXT_HTML, "Profile of the records"));
+        links.add(new Link(RECORD_PROFILE, "profile", HTML, "Profile of the records"));
         return links;
     }
 
@@ -271,11 +269,11 @@ public class RecordsResponder {
     private static Link getCatalogLink(FeatureServiceConfig service, RequestContext context, Catalog catalog,
             Map<String, String> params) {
         return Links.getCollectionLink(context.baseUrl() + "/collections/" + catalog.id(), getCommonParams(service, params),
-                MediaType.APPLICATION_JSON);
+                JSON);
     }
 
     private static String getMediaType(String format) {
-        return F_HTML.equals(format) ? MediaType.TEXT_HTML : GEOJSON;
+        return F_HTML.equals(format) ? HTML : GEOJSON;
     }
 
     private static String getRecordPath(String itemsPath, String recordId) {

@@ -1,5 +1,6 @@
 package fi.nls.hakunapi.records;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -14,12 +15,14 @@ import fi.nls.hakunapi.core.param.APIParam;
  * A record in the OpenAPI document only: it has no method, the Features operations pass the requests on. See
  * {@link RecordResource}.
  */
-@Path("/collections/{catalogId}/items/{recordId}")
+@Path(RecordPath.PATH)
 public class RecordPath implements DynamicPathOperation, DynamicResponseOperation {
+
+    static final String PATH = "/collections/{catalogId}/items/{recordId}";
 
     @Override
     public List<String> getValidPaths(FeatureServiceConfig service) {
-        return List.of("/collections/{catalogId}/items/{recordId}");
+        return List.of(PATH);
     }
 
     @Override
@@ -29,7 +32,10 @@ public class RecordPath implements DynamicPathOperation, DynamicResponseOperatio
 
     @Override
     public Map<String, Class<?>> getResponsesByContentType(FeatureServiceConfig service) {
-        return Map.of(RecordsResponder.GEOJSON, RecordSchema.class, "text/html", String.class);
+        Map<String, Class<?>> responses = new LinkedHashMap<>();
+        responses.put(RecordsResponder.GEOJSON, RecordSchema.class);
+        responses.put("text/html", String.class);
+        return responses;
     }
 
 }

@@ -194,7 +194,15 @@ And the last graph introduces some parts of servlet webapp implementation depend
 graph TD
     core[hakunapi-core]
 
+    dispatcher[hakunapi-dispatcher-jakarta] --> core
+    dispatcher --> jakarta
+    dispatcher --> jackson
+    dispatcher --> swagger
+    dispatcher --> caffeine
+    dispatcher --> html
+
     servlet[hakunapi-simple-servlet-jakarta] --> core
+    servlet --> dispatcher
     servlet --> jakarta[jakarta]
     servlet --> jersey[jersey]
     servlet --> jackson[jackson]
@@ -304,13 +312,13 @@ The [`hakunapi-source-flatgeobuf`](../../src-community/hakunapi-source-flatgeobu
 
 ## OGC API - Records (community)
 
-[`hakunapi-records`](../../src-community/hakunapi-records/README.md) *(community module)* serves record catalogs as an OGC API - Records Searchable Catalog, next to Features and Tiles or alone. The records come from a `RecordSource` the application writes, which also decides who sees what. It plugs into `hakunapi-simple-servlet-jakarta` through the `ApiExtensionFactory` extension point and publishes nothing without `records.source`. It is not bundled in the reference webapp. It depends on `hakunapi-simple-servlet-jakarta`, `hakunapi-html`, `hakunapi-geojson`, `jackson-databind`, `swagger-models` and `slf4j-api`; it adds no new third-party dependency.
+[`hakunapi-records`](../../src-community/hakunapi-records/README.md) *(community module)* serves record catalogs as an OGC API - Records Searchable Catalog, next to Features and Tiles or alone. The records come from a `RecordSource` the application writes, which also decides who sees what. It plugs into `hakunapi-dispatcher-jakarta` or `hakunapi-simple-servlet-jakarta` through the `ApiExtensionFactory` extension point and publishes nothing without `records.source`. It is not bundled in the reference webapp. It depends on `hakunapi-dispatcher-jakarta`, `hakunapi-simple-servlet-jakarta` (optional), `hakunapi-html`, `hakunapi-geojson`, `jackson-databind`, `swagger-models` and `slf4j-api`; it adds no new third-party dependency.
 
 ## OGC API - Tiles (community)
 
 [`hakunapi-tiles-core`](../../src-community/hakunapi-tiles-core/README.md) *(community module)* holds the OGC API - Tiles model, the `tiles.*` configuration parsing and the `VectorTileSource` and `MapTileSource` extension points.
 
-[`hakunapi-tiles-servlet-jakarta`](../../src-community/hakunapi-tiles-servlet-jakarta/README.md) *(community module)* serves the tiles over HTTP. It plugs into `hakunapi-simple-servlet-jakarta` through the `ApiExtensionFactory` extension point, so it is enabled by being on the classpath, and publishes nothing when no tile layer is configured. It depends on `hakunapi-tiles-core`, `hakunapi-simple-servlet-jakarta`, `swagger-models` and `slf4j-api`.
+[`hakunapi-tiles-servlet-jakarta`](../../src-community/hakunapi-tiles-servlet-jakarta/README.md) *(community module)* serves the tiles over HTTP. It plugs into `hakunapi-dispatcher-jakarta` or `hakunapi-simple-servlet-jakarta` through the `ApiExtensionFactory` extension point, so it is enabled by being on the classpath, and publishes nothing when no tile layer is configured. It depends on `hakunapi-tiles-core`, `hakunapi-dispatcher-jakarta`, `hakunapi-simple-servlet-jakarta` (optional), `swagger-models` and `slf4j-api`.
 
 [`hakunapi-tiles-source-vectortile`](../../src-community/hakunapi-tiles-source-vectortile/README.md) *(community module)* is a `VectorTileSource` that renders Mapbox Vector Tiles in-JVM from the feature collections of a layer, one MVT layer per collection. It is found with `ServiceLoader`, so it is enabled by being on the classpath, and is not bundled in the reference webapp. It depends on `hakunapi-tiles-core` and `slf4j-api`; it adds no new third-party dependency.
 
@@ -373,7 +381,7 @@ However the implementation is not final yet as the draft standard and there has 
 
 ## Content encoding (community)
 
-[`hakunapi-encoding-zstd-jakarta`](../../src-community/hakunapi-encoding-zstd-jakarta/README.md) *(community module)* compresses responses with zstd for the clients that accept it and with gzip for the others. Registered by the application in place of `GzipFilter`.
+[`hakunapi-encoding-zstd-jakarta`](../../src-community/hakunapi-encoding-zstd-jakarta/README.md) *(community module)* compresses responses with zstd for the clients that accept it and with gzip for the others. Registered by the application in place of `GzipFilter`, or given to the `DispatcherServlet` as its encoder.
 
 ## Output data formats (community modules)
 
@@ -467,6 +475,8 @@ Hakunapi targets [Jakarta EE](https://jakarta.ee/) for servlet webapp support. J
 
 The webapp and servlet modules can be categorized as:
 * `hakunapi-simple-servlet`: core servlet classes, used for implementing customized web applications with logic written in Java code
+* `hakunapi-dispatcher`: one plain servlet that serves the same without JAX-RS, see its [README](../../webapp-jakarta/hakunapi-dispatcher-jakarta/README.md)
+* `hakunapi-dispatcher-webapp`: `hakunapi-simple-webapp` with that servlet
 * `hakunapi-simple-webapp`: ready-to-deploy web application, add only configuration
 * `hakunapi-simple-webapp-test`: testing for the simple webapp
 
@@ -484,6 +494,12 @@ Hakunapi modules (under `webapp-jakarta`) supporting Jakarta EE are described be
 
 `hakunapi-simple-servlet-jakarta`:
 Provides the basic servlet implementation and reusable servlet classes that power the simple webapp, abstracting common HTTP request handling, routing, and response generation for OGC API Features. Developers use this module to extend, customize, or embed Hakunapi’s geospatial API logic into their own Jakarta servlet containers.
+
+`hakunapi-dispatcher-jakarta`:
+The same API as one `HttpServlet` without JAX-RS, for an application to embed or a webapp to configure. It has less to do for each request, which shows most in tiles, 304 responses and small pages of features.
+
+`hakunapi-dispatcher-webapp-jakarta`:
+A webapp of that servlet, with the modules and the configuration of `hakunapi-simple-webapp-jakarta`.
 
 `hakunapi-simple-webapp-jakarta`:
 This module provides a lightweight, ready-to-deploy Jakarta Servlet-based web application for serving OGC API Features using Hakunapi's core capabilities. It is designed for rapid prototyping, demonstration, or small-scale production services where simplicity and minimal configuration are desired. Use this as a starting point for custom geospatial API deployments with little overhead.

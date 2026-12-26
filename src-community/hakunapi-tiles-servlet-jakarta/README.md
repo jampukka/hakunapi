@@ -1,8 +1,9 @@
 # hakunapi-tiles-servlet-jakarta
 
 Community module serving [OGC API - Tiles](https://ogcapi.ogc.org/tiles/) over
-HTTP: the JAX-RS resources, and the `ApiExtension` that plugs them into
-`hakunapi-simple-servlet-jakarta`.
+HTTP: the `ApiExtension` that plugs into `hakunapi-dispatcher-jakarta` with its
+routes and into `hakunapi-simple-servlet-jakarta` with its JAX-RS resources. The
+latter is an optional dependency: a service that uses it declares it itself.
 
 The extension is found through `ServiceLoader`, so adding the module to the
 classpath is all a deployment declares. With no tile layer configured it

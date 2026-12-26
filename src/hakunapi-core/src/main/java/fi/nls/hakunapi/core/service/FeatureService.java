@@ -358,16 +358,17 @@ public class FeatureService extends ServiceBase {
     }
 
     /**
-     * Writes the requested feature into out and closes the writer.
+     * Writes the requested feature into out and closes the writer. The
+     * telemetry covers that, but a failure of it is only logged.
      *
      * @return the links of the feature, or null, with nothing written, if there is no such feature
      */
-    public List<Link> writeCollectionItem(GetFeatureRequest request, SingleFeatureWriter writer, OutputStream out,
-            RequestTelemetry ftt) throws Exception {
+    public List<Link> writeCollectionItem(GetFeatureRequest request, SingleFeatureWriter writer, OutputStream out)
+            throws Exception {
         GetFeatureCollection c = request.getCollections().get(0);
         FeatureProducer producer = c.getFt().getFeatureProducer();
 
-        try (TelemetrySpan span = ftt.span()) {
+        try (TelemetrySpan span = new HarmlessSpan(() -> service.getTelemetry().forRequest(request).span())) {
             SRIDCode srid = service.getSridCode(request.getSRID()).orElseThrow();
 
             // The ValueProvider (and a geometry the writer caches until endFeature) may be a view

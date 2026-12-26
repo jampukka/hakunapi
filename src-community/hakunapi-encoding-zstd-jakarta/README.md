@@ -37,13 +37,19 @@ register(PreEncodedBytesWriter.class);
 register(GunzipInterceptor.class);
 ```
 
+With `hakunapi-dispatcher-jakarta`, without JAX-RS, it is the encoder of the servlet:
+
+```java
+new DispatcherServlet(new DispatcherConfig(service).setEncoder(new ZstdEncoder(zstd)))
+```
+
 ## libzstd
 
 The module does not ship libzstd. It loads the system's, version 1.4.0 or newer: `libzstd.so.1` (`libzstd.1.dylib`,
 `zstd.dll`) on the dynamic linker's search path. Debian and Ubuntu, also their container images, always have it
 (`libzstd1`); on Alpine it is the package `zstd-libs`.
 
-When it cannot be loaded, `Zstd.load` logs one line at `WARN` and returns null, with which `ZstdFeature` serves gzip.
+When it cannot be loaded, `Zstd.load` logs one line at `WARN` and returns null, with which `ZstdFeature` and `ZstdEncoder` serve gzip.
 
 Calling native code is a restricted operation: start the JVM with `--enable-native-access=ALL-UNNAMED` to avoid a
 warning (a future Java release will require it).

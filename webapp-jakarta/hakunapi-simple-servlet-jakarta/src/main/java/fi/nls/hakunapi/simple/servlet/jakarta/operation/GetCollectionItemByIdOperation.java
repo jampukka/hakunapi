@@ -34,7 +34,6 @@ import fi.nls.hakunapi.core.param.APIParam;
 import fi.nls.hakunapi.core.request.GetFeatureRequest;
 import fi.nls.hakunapi.core.schemas.Link;
 import fi.nls.hakunapi.core.service.FeatureService;
-import fi.nls.hakunapi.core.telemetry.RequestTelemetry;
 import fi.nls.hakunapi.geojson.FeatureGeoJSON;
 import fi.nls.hakunapi.simple.servlet.jakarta.ResponseUtil;
 import fi.nls.hakunapi.simple.servlet.operation.param.SimplePathParam;
@@ -102,15 +101,13 @@ public class GetCollectionItemByIdOperation implements DynamicPathOperation, Dyn
             return ResponseUtil.exception(Status.NOT_ACCEPTABLE, e.getMessage());
         }
 
-        final RequestTelemetry ftt = service.getTelemetry().forRequest(request);
-
         try (SingleFeatureWriter writer = request.getFormat().getSingleFeatureWriter()) {
             OperationUtil.setPageContext(writer, service, request);
 
             // Feature response rarely needs 8kb of memory
             // Let's allocate a little less
             ByteArrayOutputStream baos = new ByteArrayOutputStream(2048);
-            List<Link> links = features.writeCollectionItem(request, writer, baos, ftt);
+            List<Link> links = features.writeCollectionItem(request, writer, baos);
             if (links == null) {
                 return ResponseUtil.exception(Status.NOT_FOUND, "Feature not found");
             }

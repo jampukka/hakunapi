@@ -1,4 +1,4 @@
-package fi.nls.hakunapi.simple.webapp.jakarta;
+package fi.nls.hakunapi.dispatcher.jakarta;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -14,11 +14,11 @@ import org.mockito.Mockito;
 
 import fi.nls.hakunapi.core.config.HakunaApplicationJson;
 
-public class HakunaContextListenerTest {
+public class ServiceContextListenerTest {
 
     @Test
     public void testGetConfigPath() throws URISyntaxException {
-        HakunaContextListener listener = Mockito.spy(HakunaContextListener.class);
+        ServiceContextListener listener = Mockito.spy(ServiceContextListener.class);
 
         String barPath = Paths.get(getClass().getClassLoader().getResource("bar.properties").toURI()).toString();
         String fooPath = Paths.get(getClass().getClassLoader().getResource("foo.properties").toURI()).toString();
@@ -49,7 +49,7 @@ public class HakunaContextListenerTest {
 
     @Test
     public void testGetConfigPathHakunapi() throws URISyntaxException {
-        HakunaContextListener listener = Mockito.spy(HakunaContextListener.class);
+        ServiceContextListener listener = Mockito.spy(ServiceContextListener.class);
 
         String fooPath = Paths.get(getClass().getClassLoader().getResource("foo.properties").toURI()).toString();
         String barPath = Paths.get(getClass().getClassLoader().getResource("bar.properties").toURI()).toString();
@@ -83,7 +83,7 @@ public class HakunaContextListenerTest {
         String json = "{ \"contextpath\": { \"servers.dev.url\": \"http://localhost:8988/hakuna\" } }";
         System.setProperty(HakunaApplicationJson.HAKUNA_APPLICATION_JSON_PROP, json);
 
-        HakunaContextListener listener = new HakunaContextListener();
+        ServiceContextListener listener = new ServiceContextListener();
         Properties config = new Properties();
         listener.applyAppJson("contextpath", config, StandardCharsets.UTF_8);
 
@@ -96,7 +96,7 @@ public class HakunaContextListenerTest {
         String json = "{ \"contextpath\": { \"servers.dev.url\": \"http://localhost:8988/hakuna\" } }";
         System.setProperty(HakunaApplicationJson.HAKUNA_APPLICATION_JSON_PROP, json);
 
-        HakunaContextListener listener = new HakunaContextListener();
+        ServiceContextListener listener = new ServiceContextListener();
         Properties config = new Properties();
         config.setProperty("servers.dev.url", "http://localhost:1111/hakuna");
         listener.applyAppJson("contextpath", config, StandardCharsets.UTF_8);
