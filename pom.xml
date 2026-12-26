@@ -96,6 +96,11 @@
 			</dependency>
 			<dependency>
 				<groupId>fi.nls.hakunapi</groupId>
+				<artifactId>hakunapi-tiles-source-cog</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>fi.nls.hakunapi</groupId>
 				<artifactId>hakunapi-tiles-generator</artifactId>
 				<version>${project.version}</version>
 			</dependency>

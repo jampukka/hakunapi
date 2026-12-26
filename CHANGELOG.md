@@ -29,6 +29,7 @@
 - `TilesApiExtension.hasCollectionVectorTilesets()` and `servesMvt()` are `protected` instead of `private`. A subclass whose `TilesServiceConfig` resolves its layers at request time can override them to have the collection tile resources, the MVT conformance class and `f=mvt` registered even when no layer exists at startup.
 - `PMTilesArchive.open(reader, header, rootDirectory)` opens an archive whose header and root directory the caller already has, without reading anything. `PMTilesHeader` tells the archive's min and max zoom and where its metadata is.
 - `ApiExtension` can add top-level properties to the feature collections (`getCollectionPropertySchemas`, `getCollectionProperties`) and is told on whose behalf its collections are asked (`RequestContext`). The new methods have defaults.
+- New community module `hakunapi-tiles-source-cog`: a map tile source (type `cog`) that serves the tiles of a Cloud Optimized GeoTIFF whose blocks are those of a tile matrix set, as they are in the file: WebP and JPEG as pictures, others as a GeoTIFF of one tile. One range read for each tile, no pixels are touched. Not part of the reference webapp.
 
 ### Fixes
 
