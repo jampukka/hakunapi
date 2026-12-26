@@ -17,6 +17,7 @@ import fi.nls.hakunapi.core.ValueMapper;
 import fi.nls.hakunapi.core.filter.Filter;
 import fi.nls.hakunapi.core.filter.FilterOp;
 import fi.nls.hakunapi.core.param.LimitParam;
+import fi.nls.hakunapi.core.property.HakunaProperty;
 import fi.nls.hakunapi.core.request.GetFeatureCollection;
 import fi.nls.hakunapi.core.request.GetFeatureRequest;
 import fi.nls.hakunapi.core.util.EmptyFeatureStream;
@@ -58,14 +59,23 @@ public class SimpleDuckDB implements FeatureProducer {
         SQLFeatureType ft = (SQLFeatureType) col.getFt();
         List<Filter> filters = col.getFilters();
         int limit = request.getLimit();
+        int offset = request.getOffset();
 
         if (filters.stream().anyMatch(it -> it == Filter.DENY)) {
             return new EmptyFeatureStream();
         }
 
-        if (ft.getStatistics() != null && limit != LimitParam.UNLIMITED) {
+        boolean inFileOrder = isInFileOrder(ft, col);
+        boolean contiguous = inFileOrder && limit != LimitParam.UNLIMITED
+                && filters.stream().allMatch(it -> it.getProp() == ft.getRowNumber());
+        if (contiguous) {
+            // Nothing is left out between the rows of the page, so their numbers are known. DuckDB would not know
+            // from the limit where the page ends, and fetches several row groups after it
+            filters = getRowsOfPage(ft.getRowNumber(), filters, offset, limit);
+            offset = 0;
+        } else if (ft.getStatistics() != null && limit != LimitParam.UNLIMITED) {
             Filter bound = ft.getStatistics().getPageBound(ft.getId(), filters, col.getOrderBy(),
-                    (long) request.getOffset() + limit + 1);
+                    (long) offset + limit + 1);
             if (bound != null) {
                 filters = new ArrayList<>(filters);
                 filters.add(bound);
@@ -77,18 +87,28 @@ public class SimpleDuckDB implements FeatureProducer {
         ctx.setSourceShouldProjectToSrid(ft.isSourceWillProject());
 
         StringBuilder q = new StringBuilder();
-        List<ValueMapper> mappers = DuckDBUtil.select(q, col.getProperties(), ctx);
+        List<HakunaProperty> properties = col.getProperties();
+        if (inFileOrder) {
+            // For the cursor, see PaginationStrategyFile
+            properties = new ArrayList<>(properties);
+            properties.add(ft.getRowNumber());
+        }
+        List<ValueMapper> mappers = DuckDBUtil.select(q, properties, ctx);
         // Limit by n + 1 so that we know if there's next
-        if (ft.isRowNumbered() && findsRowsFirst(ft, col, limit, request.getOffset())) {
+        if (ft.isRowNumbered() && !contiguous && findsRowsFirst(ft, col, limit, offset)) {
             DuckDBUtil.fromPage(q, ft.getParquetPaths(), ft.getPrimaryTable(), filters, col.getOrderBy(),
-                    limit == LimitParam.UNLIMITED ? limit : limit + 1, request.getOffset());
+                    limit == LimitParam.UNLIMITED ? limit : limit + 1, offset);
         } else {
-            DuckDBUtil.from(q, ft.getParquetPaths(), ft.getPrimaryTable());
+            if (inFileOrder) {
+                DuckDBUtil.fromNumbered(q, ft.getParquetPaths(), ft.getPrimaryTable());
+            } else {
+                DuckDBUtil.from(q, ft.getParquetPaths(), ft.getPrimaryTable());
+            }
             DuckDBUtil.where(q, filters);
             if (limit != LimitParam.UNLIMITED) {
                 DuckDBUtil.orderBy(q, col.getOrderBy());
                 DuckDBUtil.limit(q, limit + 1);
-                DuckDBUtil.offset(q, request.getOffset());
+                DuckDBUtil.offset(q, offset);
             }
         }
         String query = q.toString();
@@ -117,6 +137,23 @@ public class SimpleDuckDB implements FeatureProducer {
         }
     }
 
+    private static boolean isInFileOrder(SQLFeatureType ft, GetFeatureCollection col) {
+        List<OrderBy> orderBy = col.getOrderBy();
+        return ft.getRowNumber() != null && orderBy != null && orderBy.size() == 1
+                && orderBy.get(0).getProperty() == ft.getRowNumber();
+    }
+
+    /** The page and the row after it, which tells that there is a next one */
+    private static List<Filter> getRowsOfPage(HakunaProperty rowNumber, List<Filter> cursor, int offset, int limit) {
+        long first = 0;
+        for (Filter filter : cursor) {
+            first = Math.max(first, (Long) filter.getValue());
+        }
+        first += offset;
+        return List.of(new Filter(FilterOp.GREATER_THAN_OR_EQUAL_TO, rowNumber, first),
+                new Filter(FilterOp.LESS_THAN_OR_EQUAL_TO, rowNumber, first + limit));
+    }
+
     /**
      * Whether to find the rows by the columns of the filters and the order alone, and read the others for
      * the row groups that have them, see DuckDBUtil.fromPage. DuckDB does so by itself only after it has seen
@@ -135,6 +172,10 @@ public class SimpleDuckDB implements FeatureProducer {
         if (limit == LimitParam.UNLIMITED || orderBy == null || orderBy.isEmpty()) {
             // The rows come in the order of the file
             return false;
+        }
+        if (statistics != null && isInFileOrder(ft, col)) {
+            // The page is in few row groups, but DuckDB does not know in which before it has found the rows
+            return true;
         }
         return offset >= DEEP_OFFSET
                 || statistics != null && col.getFilters().stream().anyMatch(it -> comparesValues(it, orderBy))
@@ -166,7 +207,12 @@ public class SimpleDuckDB implements FeatureProducer {
         List<Filter> filters = col.getFilters();
 
         StringBuilder q = new StringBuilder("SELECT COUNT(*)");
-        DuckDBUtil.from(q, ft.getParquetPaths(), ft.getPrimaryTable());
+        if (isInFileOrder(ft, col)) {
+            // The filter of a next page is one of the row number
+            DuckDBUtil.fromNumbered(q, ft.getParquetPaths(), ft.getPrimaryTable());
+        } else {
+            DuckDBUtil.from(q, ft.getParquetPaths(), ft.getPrimaryTable());
+        }
         DuckDBUtil.where(q, filters);
         String query = q.toString();
 

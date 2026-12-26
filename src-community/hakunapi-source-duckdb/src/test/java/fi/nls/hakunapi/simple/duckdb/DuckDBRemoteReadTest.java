@@ -5,28 +5,18 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
-import java.io.IOException;
-import java.io.RandomAccessFile;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
-import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.locationtech.jts.geom.Envelope;
 import org.locationtech.jts.geom.GeometryFactory;
-
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
 
 import fi.nls.hakunapi.core.FeatureStream;
 import fi.nls.hakunapi.core.FeatureType;
@@ -59,9 +49,7 @@ public class DuckDBRemoteReadTest {
 
     private static DuckDBLibrary lib;
     private static Path dir;
-    private static HttpServer server;
-    private static ExecutorService threads;
-    private static final ConcurrentLinkedQueue<long[]> RANGES = new ConcurrentLinkedQueue<>();
+    private static RangeServer server;
 
     @BeforeClass
     public static void setup() throws Exception {
@@ -78,47 +66,13 @@ public class DuckDBRemoteReadTest {
             // The ids of every row group are all over
             c.execute("COPY (SELECT (i * 7919) % " + ROWS + columns + ") TO '" + dir.resolve("mixed.parquet") + to);
         }
-        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-        threads = Executors.newCachedThreadPool();
-        server.setExecutor(threads);
-        server.createContext("/", DuckDBRemoteReadTest::serve);
-        server.start();
+        server = new RangeServer(dir);
     }
 
     @AfterClass
     public static void teardown() {
         if (server != null) {
-            server.stop(0);
-            threads.shutdownNow();
-        }
-    }
-
-    private static void serve(HttpExchange x) throws IOException {
-        try (x; RandomAccessFile file = new RandomAccessFile(
-                dir.resolve(x.getRequestURI().getPath().substring(1)).toFile(), "r")) {
-            long size = file.length();
-            x.getResponseHeaders().set("Accept-Ranges", "bytes");
-            x.getResponseHeaders().set("ETag", "\"" + size + "\"");
-            if ("HEAD".equals(x.getRequestMethod())) {
-                x.getResponseHeaders().set("Content-Length", Long.toString(size));
-                x.sendResponseHeaders(200, -1);
-                return;
-            }
-            String range = x.getRequestHeaders().getFirst("Range");
-            long from = 0;
-            long to = size;
-            if (range != null) {
-                String[] ends = range.substring("bytes=".length()).split("-", -1);
-                from = ends[0].isEmpty() ? size - Long.parseLong(ends[1]) : Long.parseLong(ends[0]);
-                to = ends[0].isEmpty() || ends[1].isEmpty() ? size : Math.min(size, Long.parseLong(ends[1]) + 1);
-                x.getResponseHeaders().set("Content-Range", "bytes " + from + "-" + (to - 1) + "/" + size);
-            }
-            RANGES.add(new long[] { from, to });
-            byte[] bytes = new byte[(int) (to - from)];
-            file.seek(from);
-            file.readFully(bytes);
-            x.sendResponseHeaders(range != null ? 206 : 200, bytes.length);
-            x.getResponseBody().write(bytes);
+            server.close();
         }
     }
 
@@ -196,7 +150,7 @@ public class DuckDBRemoteReadTest {
         }
         try (DuckDBSimpleSource source = new DuckDBSimpleSource()) {
             FeatureType ft = DuckDBQueryTest.readCollection(source, new HakunaConfigParser(props), "c");
-            RANGES.clear();
+            server.ranges.clear();
             GetFeatureCollection col = new GetFeatureCollection(ft);
             col.setProperties(List.of(ft.getId(), ft.getGeom()));
             GetFeatureRequest request = new GetFeatureRequest();
@@ -210,7 +164,7 @@ public class DuckDBRemoteReadTest {
                 }
             }
             assertEquals(ROWS, rows);
-            return RANGES.size();
+            return server.ranges.size();
         }
     }
 
@@ -291,9 +245,9 @@ public class DuckDBRemoteReadTest {
     private static Fetched fetch(String file, List<String> filters, int offset, int limit) throws Exception {
         try (DuckDBSimpleSource source = new DuckDBSimpleSource()) {
             FeatureType ft = open(source, file, true);
-            RANGES.clear();
+            server.ranges.clear();
             List<String> rows = rows(ft, filters, true, offset, limit);
-            List<long[]> ranges = new ArrayList<>(RANGES);
+            List<long[]> ranges = new ArrayList<>(server.ranges);
             return new Fetched(rows, ranges.size(), chunks(file), ranges);
         }
     }
@@ -317,7 +271,7 @@ public class DuckDBRemoteReadTest {
         props.put("duckdb.threads", "2");
         props.put("collections.c.srid", "4326");
         props.put("collections.c.table", remote
-                ? "http://localhost:" + server.getAddress().getPort() + "/" + file + ".parquet"
+                ? server.getUrl(file + ".parquet")
                 : dir.resolve(file + ".parquet").toString());
         props.put("collections.c.id.mapping", "id");
         props.put("collections.c.geometry.mapping", "geom");

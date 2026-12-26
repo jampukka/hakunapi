@@ -1,0 +1,259 @@
+package fi.nls.hakunapi.simple.duckdb;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
+import org.junit.AfterClass;
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+import fi.nls.hakunapi.simple.duckdb.ItemsServlet.Answer;
+import fi.nls.hakunapi.simple.duckdb.capi.DuckDBConnection;
+import fi.nls.hakunapi.simple.duckdb.capi.DuckDBDatabase;
+import fi.nls.hakunapi.simple.duckdb.capi.DuckDBLibrary;
+import fi.nls.hakunapi.simple.duckdb.capi.DuckDBTestLibrary;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** paging=file by the requests of a client: the same file by its rows, by its ids and from a remote server */
+public class PagingByFileTest {
+
+    private static final int GROUPS = 3;
+    private static final int GROUP_ROWS = 2048;
+    private static final int ROWS = GROUPS * GROUP_ROWS;
+    private static final String BBOX = "bbox=10,5,30,70";
+    private static final String FILTER = "filter=" + encode("kind='n1'");
+
+    private static RangeServer server;
+    private static ItemsServlet servlet;
+
+    @BeforeClass
+    public static void setup() throws Exception {
+        DuckDBLibrary lib = DuckDBTestLibrary.loadOrSkip();
+        Path dir = Files.createTempDirectory("duckdb-paging");
+        try (DuckDBDatabase db = new DuckDBDatabase(lib, Map.of()); DuckDBConnection c = db.connect()) {
+            c.execute("LOAD spatial");
+            c.execute("COPY (SELECT " + id("i") + " AS id, 'n' || i % 4 AS kind, i AS place,"
+                    + " CASE WHEN i % 10 = 3 THEN NULL WHEN i % 10 = 4 THEN ST_GeomFromText('POINT EMPTY')"
+                    + " ELSE ST_Point(i % 80, i // 80) END AS geom,"
+                    + " (SELECT string_agg(md5((i * 31 + j)::VARCHAR), '') FROM range(8) s(j)) AS big"
+                    + " FROM range(" + ROWS + ") t(i) ORDER BY i) TO '" + dir.resolve("a.parquet")
+                    + "' (FORMAT parquet, ROW_GROUP_SIZE " + GROUP_ROWS + ")");
+        }
+        server = new RangeServer(dir);
+        Properties config = new Properties();
+        config.put("collections", "byfile,byid,remote");
+        config.put("duckdb.enable_http_metadata_cache", "true");
+        config.put("duckdb.threads", "2");
+        collection(config, "byfile", dir.resolve("a.parquet").toString());
+        collection(config, "byid", dir.resolve("a.parquet").toString());
+        collection(config, "remote", server.getUrl("a.parquet"));
+        config.put("collections.byfile.paging", "file");
+        config.put("collections.remote.paging", "file");
+        servlet = new ItemsServlet(config);
+    }
+
+    @AfterClass
+    public static void teardown() {
+        if (servlet != null) {
+            servlet.close();
+            server.close();
+        }
+    }
+
+    private static void collection(Properties config, String name, String table) {
+        String p = "collections." + name + ".";
+        config.put(p + "table", table);
+        config.put(p + "srid", "84,4326");
+        config.put(p + "srid.storage", "84");
+        config.put(p + "id.mapping", "id");
+        config.put(p + "geometry.mapping", "geom");
+        config.put(p + "geometry.type", "POINT");
+        config.put(p + "properties", "kind,place,big");
+        config.put(p + "parameters", "kind");
+        config.put(p + "pagination.strategy", "hybrid");
+    }
+
+    /** The id of the row i: in an order of their own, and a number */
+    private static String id(String i) {
+        return "(" + i + " * 5 + 3) % " + ROWS;
+    }
+
+    private static int id(int i) {
+        return (i * 5 + 3) % ROWS;
+    }
+
+    @Test
+    public void testEveryRowOnceInTheOrderOfTheFile() throws Exception {
+        List<String> all = IntStream.range(0, ROWS).mapToObj(it -> Integer.toString(id(it))).toList();
+        // The border of a row group in the middle, at the end of a page, and the last page full or not
+        for (int limit : new int[] { 97, 1000, GROUP_ROWS, ROWS / 2, ROWS - 1, ROWS, 10_000 }) {
+            assertEquals("limit " + limit, all, walk("byfile", "limit=" + limit));
+        }
+        assertEquals(all, walk("remote", "limit=1000"));
+        // It is not the order of the id
+        assertNotEquals(all, walk("byid", "limit=1000"));
+        assertEquals(new HashSet<>(all), new HashSet<>(walk("byid", "limit=1000")));
+    }
+
+    @Test
+    public void testEveryRowOnceWithFilters() throws Exception {
+        for (String query : List.of(BBOX, FILTER, "kind=n2", BBOX + "&" + FILTER, FILTER + "&properties=kind", BBOX + "&properties=")) {
+            List<String> expected = walk("byid", query + "&limit=10000");
+            assertTrue(query + " " + expected.size(), expected.size() > 100);
+            for (String name : List.of("byfile", "remote")) {
+                List<String> rows = walk(name, query + "&limit=10000");
+                assertEquals(query, expected, rows.stream().sorted(Comparator.comparingInt(Integer::parseInt)).toList());
+                for (int limit : new int[] { 7 * 13, expected.size() / 2, expected.size() }) {
+                    assertEquals(name + " " + query + " " + limit, rows, walk(name, query + "&limit=" + limit));
+                }
+            }
+        }
+        String narrow = "bbox=10,24,20,27";
+        assertEquals(walk("byfile", narrow + "&limit=10000"), walk("byfile", narrow + "&limit=1"));
+    }
+
+    @Test
+    public void testOffset() throws Exception {
+        for (String name : List.of("byfile", "remote")) {
+            for (int offset : new int[] { 0, 2047, 5500, ROWS }) {
+                List<String> expected = IntStream.range(offset, Math.min(ROWS, offset + 50)).mapToObj(it -> Integer.toString(id(it))).toList();
+                assertEquals(expected, ids(items(name, "limit=50&offset=" + offset)));
+                assertEquals(walk(name, FILTER + "&limit=10000").stream().skip(offset).limit(50).toList(),
+                        ids(items(name, FILTER + "&limit=50&offset=" + offset)));
+            }
+        }
+    }
+
+    @Test
+    public void testSortbyAndLinksOfTheIdOrder() throws Exception {
+        List<String> byId = walk("byid", "limit=1000");
+        assertEquals(byId, walk("byfile", "limit=1000&sortby=id"));
+        assertTrue(next(items("byfile", "limit=1000&sortby=id")).contains("sortby=id"));
+        // A link from before the setting goes on by the id, with or without properties
+        for (String query : List.of("limit=1000", "limit=1000&properties=kind")) {
+            String old = next(items("byid", query)).replace("/byid/", "/byfile/");
+            assertEquals(byId.subList(1000, ROWS), walk(old));
+        }
+        // One of the rows is not taken for an id after the setting is gone
+        String row = next(items("byfile", "limit=1000"));
+        assertEquals(400, servlet.get(row.replace("/byfile/", "/byid/")).status());
+        for (String cursor : List.of("-1:x", "-1:", "-2:5", "0:x", "5")) {
+            String next = encode(Base64.getEncoder().encodeToString(cursor.getBytes(StandardCharsets.UTF_8)));
+            assertEquals(cursor, 400, servlet.get("/collections/byfile/items?next=" + next).status());
+        }
+    }
+
+    @Test
+    public void testManyCollectionsAndSingleItem() throws Exception {
+        for (String collections : List.of("byid,byfile", "byfile,byid")) {
+            List<String> expected = new ArrayList<>();
+            for (String name : collections.split(",")) {
+                expected.addAll(walk(name, "limit=10000"));
+            }
+            assertEquals(expected, walk("/items?limit=1000&collections=" + collections));
+        }
+        for (String name : List.of("byfile", "remote")) {
+            assertTrue(servlet.get("/collections/" + name + "/items/" + id(4000)).body().contains("\"place\":4000"));
+        }
+    }
+
+    @Test
+    public void testOnlyTheRowGroupsOfThePageAreFetched() throws Exception {
+        long size = server.ranges.stream().mapToLong(it -> it[1]).max().getAsLong();
+        for (int page : new int[] { 0, 1, 2 }) {
+            Properties config = new Properties();
+            config.put("collections", "remote");
+            config.put("duckdb.enable_http_metadata_cache", "true");
+            collection(config, "remote", server.getUrl("a.parquet"));
+            config.put("collections.remote.paging", "file");
+            try (ItemsServlet cold = new ItemsServlet(config)) {
+                server.ranges.clear();
+                JsonNode items = JsonMapper.shared().readTree(cold.get("/collections/remote/items?limit=100&offset=" + (page * GROUP_ROWS + 5)).body());
+                assertEquals(100, items.path("features").size());
+                long bytes = server.ranges.stream().mapToLong(it -> it[1] - it[0]).sum();
+                assertTrue(page + ": " + bytes + " of " + size, bytes < size / 2);
+            }
+        }
+    }
+
+    @Test
+    public void testConfigurationsThatCannotBePagedByFile() throws Exception {
+        for (String[] setting : new String[][] { { "paging", "rows" }, { "pagination", "kind" }, { "table", "*.parquet" } }) {
+            Properties config = new Properties();
+            config.put("collections", "a");
+            String file = Files.createTempDirectory("duckdb-paging").resolve("a.parquet").toString();
+            try (DuckDBDatabase db = new DuckDBDatabase(DuckDBTestLibrary.loadOrSkip(), Map.of()); DuckDBConnection c = db.connect()) {
+                c.execute("COPY (SELECT 1 AS id, 'a' AS kind, 2 AS place, 'b' AS big, ST_Point(1, 2) AS geom) TO '" + file + "' (FORMAT parquet)");
+            }
+            collection(config, "a", file);
+            config.put("collections.a.paging", "file");
+            config.put("collections.a." + setting[0], setting[0].equals("table") ? file.replace("a.parquet", setting[1]) : setting[1]);
+            String message = assertThrows(IllegalArgumentException.class, () -> new ItemsServlet(config)).getMessage();
+            assertTrue(message, message.contains("collections.a.paging"));
+        }
+    }
+
+    private static String encode(String s) {
+        return URLEncoder.encode(s, StandardCharsets.UTF_8);
+    }
+
+    private static JsonNode items(String collection, String query) throws Exception {
+        return json("/collections/" + collection + "/items?" + query);
+    }
+
+    private static JsonNode json(String path) throws Exception {
+        Answer answer = servlet.get(path);
+        assertEquals(path + " " + answer.body(), 200, answer.status());
+        return JsonMapper.shared().readTree(answer.body());
+    }
+
+    private static List<String> walk(String collection, String query) throws Exception {
+        return walk("/collections/" + collection + "/items?" + query);
+    }
+
+    /** The ids of a page and of those after it */
+    private static List<String> walk(String path) throws Exception {
+        List<String> ids = new ArrayList<>();
+        while (path != null) {
+            JsonNode items = json(path);
+            List<String> page = ids(items);
+            assertTrue("An empty page after others", ids.isEmpty() || !page.isEmpty());
+            ids.addAll(page);
+            path = next(items);
+        }
+        return ids;
+    }
+
+    private static List<String> ids(JsonNode items) {
+        // With many collections an id has that of its collection in it
+        return items.path("features").valueStream()
+                .map(it -> it.path("id").asString())
+                .collect(Collectors.toList());
+    }
+
+    private static String next(JsonNode items) {
+        return items.path("links").valueStream()
+                .filter(it -> "next".equals(it.path("rel").asString()))
+                .map(it -> it.path("href").asString().substring(ItemsServlet.URL.length()))
+                .findFirst()
+                .orElse(null);
+    }
+
+}

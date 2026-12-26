@@ -1,8 +1,16 @@
 package fi.nls.hakunapi.simple.duckdb;
 
+import java.util.List;
+
 import fi.nls.hakunapi.core.CaseInsensitiveStrategy;
 import fi.nls.hakunapi.core.FeatureProducer;
+import fi.nls.hakunapi.core.OrderBy;
+import fi.nls.hakunapi.core.PaginationStrategyCursor;
+import fi.nls.hakunapi.core.PaginationStrategyHybrid;
 import fi.nls.hakunapi.core.SimpleFeatureType;
+import fi.nls.hakunapi.core.property.HakunaProperty;
+import fi.nls.hakunapi.core.property.HakunaPropertyHidden;
+import fi.nls.hakunapi.core.property.simple.HakunaPropertyLong;
 import fi.nls.hakunapi.simple.duckdb.capi.DuckDBDatabase;
 
 public class SQLFeatureType extends SimpleFeatureType {
@@ -24,6 +32,10 @@ public class SQLFeatureType extends SimpleFeatureType {
 
     /** Whether the rows can be told apart by {@code file_row_number}: one file, without a column of that name */
     private boolean rowNumbered;
+
+    /** Set when the pages are in the order of the file */
+    private HakunaProperty rowNumber;
+    private List<OrderBy> idOrder;
 
     /** Null for a local file, which is read as it comes */
     private FileStatistics statistics;
@@ -66,6 +78,30 @@ public class SQLFeatureType extends SimpleFeatureType {
 
     public void setRowNumbered(boolean rowNumbered) {
         this.rowNumbered = rowNumbered;
+    }
+
+    /** Pages in the order of the file, except for a request with a sortby */
+    void setPagedByFile(String strategy) {
+        rowNumber = new HakunaPropertyHidden(
+                new HakunaPropertyLong(DuckDBUtil.ROW_NUMBER, primaryTable, DuckDBUtil.ROW_NUMBER, false, true));
+        idOrder = List.of(new OrderBy(new HakunaPropertyHidden(getId()), true));
+        List<OrderBy> fileOrder = List.of(new OrderBy(rowNumber, true));
+        setDefaultOrderBy(fileOrder);
+        boolean hybrid = PaginationStrategyHybrid.NAME.equalsIgnoreCase(strategy);
+        if (hybrid || PaginationStrategyCursor.NAME.equalsIgnoreCase(strategy)) {
+            setPaginationStrategy(new PaginationStrategyFile(rowNumber, fileOrder, idOrder, hybrid));
+        }
+        // Otherwise the config parser sets it: an offset is the same in any order
+    }
+
+    /** null when the pages are in the order of the id */
+    HakunaProperty getRowNumber() {
+        return rowNumber;
+    }
+
+    @Override
+    public List<OrderBy> getOrderBy(String sortby) {
+        return rowNumber == null || sortby == null || sortby.isEmpty() ? getDefaultOrderBy() : idOrder;
     }
 
     FileStatistics getStatistics() {

@@ -152,8 +152,31 @@ The source also chooses how a remote file is read, by the statistics in its foot
 - With `duckdb.enable_http_metadata_cache=true` a page in the order of an integer id, with no other filters than on the id,
   is read only as far as the row groups that surely have it. Not when `table` has a glob, whose files may come and go. This leaves out nothing in a file that is not in the order of its id.
 
+The rows of a page in the order of the id are often all over a file that is sorted by something else, such as a Hilbert
+curve. See [Pages in the order of the file](#pages-in-the-order-of-the-file).
+
 DuckDB makes at least one request for each row group it reads. A file whose row groups are small (a few hundred kB) thus
 takes many: larger row groups, and rows sorted by what is asked for, make remote reads quicker.
+
+## Pages in the order of the file
+
+```properties
+# id (default) or file
+collections.roads.paging=file
+```
+
+With `file` the items come in the order they have in the file, and a page is read from the row groups it is in: without
+filters nothing else is fetched, with them DuckDB first looks for the rows by the columns of the filters. An `offset` is
+as quick. Ids and `/items/{id}` stay as they are.
+
+- A request with `sortby` is paged by the id, as without the setting.
+- A `next` link made before the setting was turned on goes on in the order of the id. One made with the setting is
+  answered with 400 after it is turned off.
+- A `next` link has the number of a row in the file. If the file is replaced by one with its rows in another order while a
+  client is paging, the client may miss rows or get some twice.
+- The service does not start if `table` is not one file (a glob, a directory or a list), if the file has a column
+  `file_row_number`, or together with `collections.<id>.pagination` or `pagination.unordered`. `pagination.strategy`
+  works as before.
 
 ## File access
 

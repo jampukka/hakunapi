@@ -192,7 +192,8 @@ public class DuckDBUtil {
         orderBy(query, orderBy);
     }
 
-    private static void fromNumbered(StringBuilder query, String[] parquetPaths, String table) {
+    /** As {@link #from}, with the number of each row in the file as a column */
+    static void fromNumbered(StringBuilder query, String[] parquetPaths, String table) {
         query.append(" FROM read_parquet(").append(toFiles(parquetPaths)).append(", file_row_number = true) AS ");
         query.append(SQLUtil.quote(table));
     }

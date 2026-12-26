@@ -17,6 +17,7 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import fi.nls.hakunapi.core.CaseInsensitiveStrategy;
+import fi.nls.hakunapi.core.PaginationStrategyCursor;
 import fi.nls.hakunapi.core.SimpleFeatureType;
 import fi.nls.hakunapi.core.SimpleSource;
 import fi.nls.hakunapi.core.config.HakunaConfigParser;
@@ -60,6 +61,9 @@ public class DuckDBSimpleSource implements SimpleSource {
     /** Seconds; room for a large download, since the time a client reads counts too, but a stuck query is freed */
     public static final int DEFAULT_QUERY_TIMEOUT = 300;
     public static final String DEFAULT_BBOX_COLUMN = "bbox";
+    /** Values of collections.{id}.paging */
+    private static final String PAGING_ID = "id";
+    private static final String PAGING_FILE = "file";
     /** Bytes between two columns that are fetched along with them: takes a remote file less time than one more request */
     public static final String DEFAULT_COLUMN_GAP = "262144";
     private static final String[] S3_OPTIONS = { "key_id", "secret", "region", "endpoint", "url_style", "use_ssl" };
@@ -484,10 +488,32 @@ public class DuckDBSimpleSource implements SimpleSource {
         }
         ft.setProperties(hakunaProps);
 
+        setPaging(cfg, p, ft, parquetPath);
+
         ft.setCaseInsensitiveStrategy(getCaseInsensitiveStrategy(cfg, p));
         ft.setSourceShouldProject(Boolean.parseBoolean(cfg.get(p + "sourceproj", "false")));
 
         return ft;
+    }
+
+    private static void setPaging(HakunaConfigParser cfg, String p, SQLFeatureType ft, String parquetPath) {
+        String paging = cfg.get(p + "paging", PAGING_ID);
+        if (PAGING_ID.equals(paging)) {
+            return;
+        }
+        if (!PAGING_FILE.equals(paging)) {
+            throw new IllegalArgumentException("Unknown " + p + "paging " + paging
+                    + ", expected " + PAGING_ID + " or " + PAGING_FILE);
+        }
+        if (!ft.isRowNumbered()) {
+            throw new IllegalArgumentException(p + "paging=" + PAGING_FILE + " needs a table of one file, named without"
+                    + " wildcards and without a column " + DuckDBUtil.ROW_NUMBER + ": " + parquetPath);
+        }
+        if (cfg.get(p + "pagination") != null || cfg.get(p + "pagination.unordered") != null) {
+            throw new IllegalArgumentException(p + "paging=" + PAGING_FILE + " is an order of its own, remove " + p
+                    + "pagination and " + p + "pagination.unordered");
+        }
+        ft.setPagedByFile(cfg.get(p + "pagination.strategy", PaginationStrategyCursor.NAME));
     }
 
     /**
