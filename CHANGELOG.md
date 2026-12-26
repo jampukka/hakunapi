@@ -59,6 +59,7 @@
 - A GeoPackage or HTML response that could not be written completely fails instead of being sent as it is.
 - 500 responses no longer have the message of the exception, which could tell a file's address or SQL. It is in the log.
 - Records, catalogs and the properties extensions give to collections are written in the same order by every server. A property given as `Map.of` was in an order that varied from one start to another; now it is in the order of its keys. A `LinkedHashMap` keeps its own. The media types of the records in the OpenAPI document no longer vary either.
+- A failure of the telemetry no longer fails the response of a single feature. It is logged at `WARN`.
 - `lang` is accepted on the items also when the service declares no languages, as on the metadata pages.
 - A `filter` of only whitespace is ignored instead of failing with 500.
 - The feature links of the HTML items page work also when the page's address has `offset`.
