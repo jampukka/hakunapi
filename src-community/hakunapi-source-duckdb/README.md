@@ -136,11 +136,24 @@ Over a network most of a query is waiting. DuckDB 2.0 fetches ahead of what it i
 duckdb.read_ahead_depth=8
 # in bytes, a power of two without a unit. A larger read is split into blocks of this size, fetched side by side. default: DuckDB's, 2097152
 duckdb.external_file_cache_remote_max_block_size=2097152
+# in bytes: columns this near each other are fetched with one request, with what is between them. default 262144
+duckdb.parquet_prefetch_column_gap=262144
 ```
 
 With a set depth DuckDB has no memory budget for what it fetches ahead, so leave room for that many row groups in
 `duckdb.memory_limit`, for each query that runs at the same time. A deeper read ahead also makes more requests for a query that
-needs only the first rows. An older DuckDB does not know the settings, and the service does not start with them.
+needs only the first rows. An older DuckDB does not know the first two, and the service does not start with them; the third is
+then ignored.
+
+The source also chooses how a remote file is read, by the statistics in its footer, which it reads at startup:
+
+- When a filter on other than the geometry leaves few rows, or a feature is asked by its id, the rows are found first by
+  the columns of the filter and the order, and the other columns are fetched only of the row groups that have them.
+- With `duckdb.enable_http_metadata_cache=true` a page in the order of an integer id, with no other filters than on the id,
+  is read only as far as the row groups that surely have it. This leaves out nothing in a file that is not in the order of its id.
+
+DuckDB makes at least one request for each row group it reads. A file whose row groups are small (a few hundred kB) thus
+takes many: larger row groups, and rows sorted by what is asked for, make remote reads quicker.
 
 ## File access
 
@@ -264,12 +277,15 @@ GeoParquet read performance comes from row-group / page pruning, not from the WK
   column must cover its geometry: a feature whose bbox is too small, or null, is not found.
   Like the id and geometry columns it is never discovered as a property by `*`.
 - **GeoParquet 2.0 native `GEOMETRY` type** — DuckDB prunes on the geometry column's own statistics;
-  the filter is the exact predicate only.
+  the filter is the exact predicate only. DuckDB 2.0 fetches the row groups of such a file whole, also the columns
+  that are not used, so over a network a WKB column with a covering bbox is read with fewer bytes.
 
 ## Notes / current limitations
 
 - Geometry is read as plain WKB via `ST_AsWKB`, in place from DuckDB's result memory (SRID comes
   from config, not the blob).
+- DuckDB's `enable_geoparquet_conversion` is off in the source's instance: a WKB column of a GeoParquet file is a `BLOB`
+  in SQL of your own, `ST_GeomFromWKB` makes it a `GEOMETRY`.
 - Cross-file joins are not supported.
 - Reprojection: if DuckDB-side projection (`sourceproj=true`) is not used, geometries are reprojected
   in the JVM by the core machinery.

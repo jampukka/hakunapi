@@ -170,6 +170,39 @@ public class DuckDBRemoteReadTest {
         assertEquals("code", 2.0 / GROUPS, skipped.part("code"), 0.05);
     }
 
+    /** "code" is between the two columns that are read: it is fetched along, or left out with a request more */
+    @Test
+    public void testColumnGap() throws Exception {
+        int joined = requestsOfIdAndGeometry(null);
+        int apart = requestsOfIdAndGeometry("0");
+        assertTrue(joined + " and " + apart, joined <= GROUPS + 1 && apart >= 2 * GROUPS);
+    }
+
+    private static int requestsOfIdAndGeometry(String gap) throws Exception {
+        Properties props = properties("mixed", true);
+        if (gap != null) {
+            props.put("duckdb.parquet_prefetch_column_gap", gap);
+        }
+        try (DuckDBSimpleSource source = new DuckDBSimpleSource()) {
+            FeatureType ft = DuckDBQueryTest.readCollection(source, new HakunaConfigParser(props), "c");
+            RANGES.clear();
+            GetFeatureCollection col = new GetFeatureCollection(ft);
+            col.setProperties(List.of(ft.getId(), ft.getGeom()));
+            GetFeatureRequest request = new GetFeatureRequest();
+            request.setSRID(4326);
+            request.setLimit(LimitParam.UNLIMITED);
+            int rows = 0;
+            try (FeatureStream fs = ft.getFeatureProducer().getFeatures(request, col)) {
+                while (fs.hasNext()) {
+                    fs.next();
+                    rows++;
+                }
+            }
+            assertEquals(ROWS, rows);
+            return RANGES.size();
+        }
+    }
+
     @Test
     public void testSameRowsAsLocally() throws Exception {
         for (String file : List.of("mixed", "ordered")) {

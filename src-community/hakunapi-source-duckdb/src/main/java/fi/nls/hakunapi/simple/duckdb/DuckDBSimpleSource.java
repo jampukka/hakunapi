@@ -59,6 +59,8 @@ public class DuckDBSimpleSource implements SimpleSource {
     /** Seconds; room for a large download, since the time a client reads counts too, but a stuck query is freed */
     public static final int DEFAULT_QUERY_TIMEOUT = 300;
     public static final String DEFAULT_BBOX_COLUMN = "bbox";
+    /** Bytes between two columns that are fetched along with them: takes a remote file less time than one more request */
+    public static final String DEFAULT_COLUMN_GAP = "262144";
     private static final String[] S3_OPTIONS = { "key_id", "secret", "region", "endpoint", "url_style", "use_ssl" };
 
     /**
@@ -122,6 +124,8 @@ public class DuckDBSimpleSource implements SimpleSource {
             // DuckDB 2.0 fetches the whole row group, the unused columns too, for a query that reads a GEOMETRY.
             // A BLOB is fetched alone, so the geometry is read as the WKB that it is, see isWkbGeometry
             setIfKnown(c, "enable_geoparquet_conversion", "false");
+            String columnGap = cfg.get("duckdb.parquet_prefetch_column_gap", DEFAULT_COLUMN_GAP);
+            setIfKnown(c, "parquet_prefetch_column_gap", Long.toString(Long.parseLong(columnGap.trim())));
             // Initialises the secret manager, which reads its directory: a remote read fails without this
             c.execute("SELECT count(*) FROM duckdb_secrets()");
 
