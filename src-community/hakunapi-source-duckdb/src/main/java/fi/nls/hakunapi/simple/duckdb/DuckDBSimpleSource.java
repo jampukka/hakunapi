@@ -77,6 +77,10 @@ public class DuckDBSimpleSource implements SimpleSource {
         return "duckdb";
     }
 
+    static boolean isRemote(String table) {
+        return table.contains("://") && !table.startsWith("file:");
+    }
+
     private synchronized DuckDBDatabase getDatabase(HakunaConfigParser cfg) throws SQLException {
         if (database == null) {
             String seconds = cfg.get("duckdb.query_timeout");
@@ -103,7 +107,7 @@ public class DuckDBSimpleSource implements SimpleSource {
         List<String> tables = getTables(cfg);
         String s3Secret = getS3Secret(cfg);
         try (DuckDBConnection c = db.connect()) {
-            if (s3Secret != null || tables.stream().anyMatch(it -> it.contains("://") && !it.startsWith("file:"))) {
+            if (s3Secret != null || tables.stream().anyMatch(DuckDBSimpleSource::isRemote)) {
                 c.execute("INSTALL httpfs");
                 c.execute("LOAD httpfs");
             }
@@ -297,7 +301,21 @@ public class DuckDBSimpleSource implements SimpleSource {
                 && getColumnType(columnTypes, DuckDBUtil.ROW_NUMBER) == null);
         String bboxColumn = getBboxColumn(columnTypes, parquetPath, cfg.get(p + "geometry.bbox"));
         ft.setBboxColumn(bboxColumn);
-        Set<String> notNull = getNotNullColumns(ds, files, schema, cfg.get(p + "nullability", NULLABILITY_STATS));
+        String nullability = cfg.get(p + "nullability", NULLABILITY_STATS);
+        Set<String> notNull = getRequiredColumns(schema);
+        boolean remote = Arrays.stream(parquetPaths).anyMatch(DuckDBSimpleSource::isRemote);
+        if (isStats(nullability) || remote) {
+            // Rows are left out by the statistics only of files that are promised to stay as they are
+            boolean unchanging = Boolean.parseBoolean(cfg.get("duckdb.enable_http_metadata_cache"));
+            String idColumn = getColumnName(columnTypes, unquote(cfg.get(p + "id.mapping")));
+            List<String[]> statistics = getColumnStatistics(ds, files, unchanging ? idColumn : null);
+            if (isStats(nullability)) {
+                statistics.stream().filter(it -> "true".equals(it[1])).forEach(it -> notNull.add(it[0]));
+            }
+            if (remote) {
+                ft.setStatistics(FileStatistics.parse(statistics));
+            }
+        }
 
         int sridStorage = Integer.parseInt(cfg.get(p + "srid.storage", "0"));
 
@@ -538,33 +556,39 @@ public class DuckDBSimpleSource implements SimpleSource {
         return names;
     }
 
-    /** Top-level columns that cannot hold a NULL. A row group without statistics counts as nulls. */
-    private static Set<String> getNotNullColumns(DuckDBDatabase ds, String files, List<String[]> schema,
-            String nullability) throws SQLException {
-        boolean stats;
+    private static boolean isStats(String nullability) {
         if (NULLABILITY_STATS.equals(nullability)) {
-            stats = true;
+            return true;
         } else if (NULLABILITY_SCHEMA.equals(nullability)) {
-            stats = false;
-        } else {
-            throw new IllegalArgumentException("Unknown nullability " + nullability
-                    + ", expected " + NULLABILITY_STATS + " or " + NULLABILITY_SCHEMA);
+            return false;
         }
-        Set<String> notNull = getRequiredColumns(schema);
-        if (stats) {
-            // A nested column's path_in_schema is "parent, child", so it never equals a top-level name
-            String sql = "SELECT path_in_schema,"
-                    + " bool_and(stats_null_count IS NOT NULL AND stats_null_count = 0)::VARCHAR"
-                    + " FROM parquet_metadata(" + files + ") GROUP BY path_in_schema";
-            try (DuckDBConnection c = ds.connect()) {
-                for (String[] row : c.queryStrings(sql)) {
-                    if ("true".equals(row[1])) {
-                        notNull.add(row[0]);
-                    }
-                }
-            }
+        throw new IllegalArgumentException("Unknown nullability " + nullability
+                + ", expected " + NULLABILITY_STATS + " or " + NULLABILITY_SCHEMA);
+    }
+
+    /**
+     * The statistics of every row group as one row for a column: its path, whether it has no nulls (a row group
+     * without statistics counts as having some), and what {@link FileStatistics#parse} takes. A nested column's path
+     * is "parent, child", so it never equals a top-level name.
+     *
+     * @param id column whose row groups are told one by one, null for none
+     */
+    private static List<String[]> getColumnStatistics(DuckDBDatabase ds, String files, String id) throws SQLException {
+        String integers = "type IN ('INT32', 'INT64') AND stats_null_count = 0"
+                + " AND regexp_full_match(stats_min_value, '-?[0-9]{1,18}')"
+                + " AND regexp_full_match(stats_max_value, '-?[0-9]{1,18}')";
+        String sql = "SELECT path_in_schema,"
+                + " bool_and(stats_null_count IS NOT NULL AND stats_null_count = 0)::VARCHAR,"
+                + " avg(row_group_num_rows)::VARCHAR,"
+                + " (8 * sum(total_compressed_size) / greatest(1, sum(row_group_num_rows)))::VARCHAR,"
+                + " (coalesce(sum(stats_null_count), 0) / greatest(1, sum(row_group_num_rows)))::VARCHAR,"
+                + (id == null ? " NULL::VARCHAR"
+                        : " string_agg(stats_min_value || ' ' || stats_max_value || ' ' || row_group_num_rows, ',')"
+                                + " FILTER (path_in_schema = '" + escape(id) + "' AND " + integers + ")")
+                + " FROM parquet_metadata(" + files + ") GROUP BY path_in_schema";
+        try (DuckDBConnection c = ds.connect()) {
+            return c.queryStrings(sql);
         }
-        return notNull;
     }
 
     /**

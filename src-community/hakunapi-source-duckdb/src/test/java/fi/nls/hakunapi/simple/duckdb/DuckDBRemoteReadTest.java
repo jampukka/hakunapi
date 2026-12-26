@@ -132,6 +132,45 @@ public class DuckDBRemoteReadTest {
     }
 
     @Test
+    public void testFeatureById() throws Exception {
+        Fetched one = fetch("mixed", List.of("id=1234"), 0, LimitParam.UNLIMITED);
+        assertEquals(1, one.rows.size());
+        assertEquals(1, one.part("id"), 0);
+        assertEquals(1, one.rowGroups("code"));
+        assertEquals(1, one.rowGroups("geom"));
+    }
+
+    @Test
+    public void testFewMatches() throws Exception {
+        Fetched one = fetch("mixed", List.of("code=" + "c4ca4238a0b923820dcc509a6f75849b"), 0, 10);
+        assertEquals(1, one.rows.size());
+        assertEquals(1, one.part("code"), 0);
+        assertEquals(1, one.rowGroups("geom"));
+    }
+
+    @Test
+    public void testManyMatches() throws Exception {
+        // Each row group has a match, so no reason to go through them twice
+        Fetched many = fetch("mixed", List.of("kind=n1"), 0, 1000);
+        assertEquals(1001, many.rows.size());
+        assertTrue("requests " + many.requests, many.requests <= 2 * GROUPS);
+    }
+
+    @Test
+    public void testPageOfOrderedFile() throws Exception {
+        Fetched first = fetch("ordered", List.of(), 0, 100);
+        assertEquals(101, first.rows.size());
+        assertEquals("code", 1.0 / GROUPS, first.part("code"), 0.05);
+        // From the middle of a row group, which has the page but is not known to
+        Fetched next = fetch("ordered", List.of("id>=5000"), 0, 100);
+        assertTrue(next.rows.get(0), next.rows.get(0).startsWith("5000 "));
+        assertEquals("code", 2.0 / GROUPS, next.part("code"), 0.05);
+        Fetched skipped = fetch("ordered", List.of(), 3000, 100);
+        assertTrue(skipped.rows.get(0), skipped.rows.get(0).startsWith("3000 "));
+        assertEquals("code", 2.0 / GROUPS, skipped.part("code"), 0.05);
+    }
+
+    @Test
     public void testSameRowsAsLocally() throws Exception {
         for (String file : List.of("mixed", "ordered")) {
             try (DuckDBSimpleSource remote = new DuckDBSimpleSource(); DuckDBSimpleSource local = new DuckDBSimpleSource()) {
@@ -155,6 +194,18 @@ public class DuckDBRemoteReadTest {
                         rows(a, List.of("id=77"), true, 0, LimitParam.UNLIMITED));
                 assertTrue(rows(a, List.of("id=" + ROWS), true, 0, LimitParam.UNLIMITED).isEmpty());
             }
+        }
+    }
+
+    @Test
+    public void testPageIsNotBoundedWhenFilesMayChange() throws Exception {
+        try (DuckDBSimpleSource source = new DuckDBSimpleSource()) {
+            Properties props = properties("ordered", true);
+            props.remove("duckdb.enable_http_metadata_cache");
+            SQLFeatureType ft = (SQLFeatureType) new HakunaConfigParser(props)
+                    .readCollection(null, Map.of(source.getType(), source), "c");
+            assertEquals(null, ft.getStatistics().getPageBound(ft.getId(), List.of(),
+                    List.of(new OrderBy(ft.getId(), true)), 10));
         }
     }
 

@@ -13,6 +13,7 @@ import fi.nls.hakunapi.core.QueryContext;
 import fi.nls.hakunapi.core.ValueMapper;
 import fi.nls.hakunapi.core.filter.Filter;
 import fi.nls.hakunapi.core.filter.FilterOp;
+import fi.nls.hakunapi.core.param.LimitParam;
 import fi.nls.hakunapi.core.property.HakunaProperty;
 import fi.nls.hakunapi.core.property.HakunaPropertyComposite;
 import fi.nls.hakunapi.core.property.HakunaPropertyType;
@@ -183,8 +184,10 @@ public class DuckDBUtil {
         fromNumbered(query, parquetPaths, table);
         where(query, filters);
         orderBy(query, orderBy);
-        limit(query, limit);
-        offset(query, offset);
+        if (limit != LimitParam.UNLIMITED) {
+            limit(query, limit);
+            offset(query, offset);
+        }
         query.append(')');
         orderBy(query, orderBy);
     }

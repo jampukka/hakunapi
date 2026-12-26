@@ -25,6 +25,9 @@ public class SQLFeatureType extends SimpleFeatureType {
     /** Whether the rows can be told apart by {@code file_row_number}: one file, without a column of that name */
     private boolean rowNumbered;
 
+    /** Null for a local file, which is read as it comes */
+    private FileStatistics statistics;
+
     /** Whether the geometry column is read as the WKB it is stored as, not as DuckDB's GEOMETRY */
     private boolean geometryWkb;
 
@@ -63,6 +66,14 @@ public class SQLFeatureType extends SimpleFeatureType {
 
     public void setRowNumbered(boolean rowNumbered) {
         this.rowNumbered = rowNumbered;
+    }
+
+    FileStatistics getStatistics() {
+        return statistics;
+    }
+
+    void setStatistics(FileStatistics statistics) {
+        this.statistics = statistics;
     }
 
     public boolean isGeometryWkb() {

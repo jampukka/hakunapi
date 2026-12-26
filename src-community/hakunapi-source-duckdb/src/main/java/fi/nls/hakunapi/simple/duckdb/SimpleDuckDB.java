@@ -2,16 +2,20 @@ package fi.nls.hakunapi.simple.duckdb;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.util.ArrayList;
 import java.util.List;
 
+import org.locationtech.jts.geom.Geometry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import fi.nls.hakunapi.core.FeatureProducer;
 import fi.nls.hakunapi.core.FeatureStream;
+import fi.nls.hakunapi.core.OrderBy;
 import fi.nls.hakunapi.core.QueryContext;
 import fi.nls.hakunapi.core.ValueMapper;
 import fi.nls.hakunapi.core.filter.Filter;
+import fi.nls.hakunapi.core.filter.FilterOp;
 import fi.nls.hakunapi.core.param.LimitParam;
 import fi.nls.hakunapi.core.request.GetFeatureCollection;
 import fi.nls.hakunapi.core.request.GetFeatureRequest;
@@ -37,6 +41,9 @@ public class SimpleDuckDB implements FeatureProducer {
      */
     static final int DEEP_OFFSET = 5000;
 
+    /** With this many matches in an average row group, only one in ten has none */
+    static final double DENSE_MATCHES = 2;
+
     private final DuckDBDatabase db;
 
     private final QueryTimeout timeout;
@@ -56,6 +63,15 @@ public class SimpleDuckDB implements FeatureProducer {
             return new EmptyFeatureStream();
         }
 
+        if (ft.getStatistics() != null && limit != LimitParam.UNLIMITED) {
+            Filter bound = ft.getStatistics().getPageBound(ft.getId(), filters, col.getOrderBy(),
+                    (long) request.getOffset() + limit + 1);
+            if (bound != null) {
+                filters = new ArrayList<>(filters);
+                filters.add(bound);
+            }
+        }
+
         QueryContext ctx = new QueryContext();
         ctx.setSRID(request.getSRID());
         ctx.setSourceShouldProjectToSrid(ft.isSourceWillProject());
@@ -63,10 +79,9 @@ public class SimpleDuckDB implements FeatureProducer {
         StringBuilder q = new StringBuilder();
         List<ValueMapper> mappers = DuckDBUtil.select(q, col.getProperties(), ctx);
         // Limit by n + 1 so that we know if there's next
-        if (limit != LimitParam.UNLIMITED && request.getOffset() >= DEEP_OFFSET && ft.isRowNumbered()
-                && col.getOrderBy() != null && !col.getOrderBy().isEmpty()) {
+        if (ft.isRowNumbered() && findsRowsFirst(ft, col, limit, request.getOffset())) {
             DuckDBUtil.fromPage(q, ft.getParquetPaths(), ft.getPrimaryTable(), filters, col.getOrderBy(),
-                    limit + 1, request.getOffset());
+                    limit == LimitParam.UNLIMITED ? limit : limit + 1, request.getOffset());
         } else {
             DuckDBUtil.from(q, ft.getParquetPaths(), ft.getPrimaryTable());
             DuckDBUtil.where(q, filters);
@@ -99,6 +114,48 @@ public class SimpleDuckDB implements FeatureProducer {
                 throw deadline.exceeded(e);
             }
             throw QueryErrors.typed(e);
+        }
+    }
+
+    /**
+     * Whether to find the rows by the columns of the filters and the order alone, and read the others for
+     * the row groups that have them, see DuckDBUtil.fromPage. DuckDB does so by itself only after it has seen
+     * that few rows pass, and fetches the row groups before that whole. Worth it for a remote file, where a
+     * column not fetched is what counts, unless every row group is likely to have a row of the answer: then
+     * nothing is left out and the columns are only waited for in two turns.
+     */
+    private static boolean findsRowsFirst(SQLFeatureType ft, GetFeatureCollection col, int limit, int offset) {
+        List<OrderBy> orderBy = col.getOrderBy();
+        FileStatistics statistics = ft.getStatistics();
+        if (limit == LimitParam.UNLIMITED) {
+            // Without a limit the rows come in the order of the file, so just for one that is looked up
+            return statistics != null && col.getFilters().stream()
+                    .anyMatch(it -> it.getOp() == FilterOp.EQUAL_TO && it.getProp() == ft.getId());
+        }
+        if (orderBy == null || orderBy.isEmpty()) {
+            return false;
+        }
+        return offset >= DEEP_OFFSET
+                || statistics != null && col.getFilters().stream().anyMatch(it -> comparesValues(it, orderBy))
+                        && statistics.matchesPerRowGroup(col.getFilters()) < DENSE_MATCHES;
+    }
+
+    /** The covering bbox tells a spatial filter its row groups, and a comparison of the order is that of a next page */
+    private static boolean comparesValues(Filter filter, List<OrderBy> orderBy) {
+        switch (filter.getOp()) {
+        case AND:
+        case OR:
+        case NOT:
+            return filter.getValue() instanceof List<?> parts
+                    ? parts.stream().anyMatch(it -> comparesValues((Filter) it, orderBy))
+                    : comparesValues((Filter) filter.getValue(), orderBy);
+        case LESS_THAN:
+        case LESS_THAN_OR_EQUAL_TO:
+        case GREATER_THAN:
+        case GREATER_THAN_OR_EQUAL_TO:
+            return orderBy.stream().noneMatch(it -> it.getProperty() == filter.getProp());
+        default:
+            return !(filter.getValue() instanceof Geometry);
         }
     }
 
