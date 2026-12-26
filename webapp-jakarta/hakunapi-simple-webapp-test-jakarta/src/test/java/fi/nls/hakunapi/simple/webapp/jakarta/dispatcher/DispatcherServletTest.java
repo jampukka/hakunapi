@@ -63,6 +63,8 @@ public class DispatcherServletTest {
         assertEquals(200, root.getStatus());
         assertEquals(List.of("Root"), root.getHeaders().get("X-Own"));
 
+        assertEquals(200, send("GET", "/;jsessionid=1").getStatus());
+
         FakeHttpServletResponse post = send("POST", "/");
         assertEquals(405, post.getStatus());
         assertEquals(List.of("HEAD,GET,OPTIONS"), post.getHeaders().get("Allow"));
@@ -71,8 +73,11 @@ public class DispatcherServletTest {
 
     @Test
     public void testFailureIsAnErrorUntilSomethingIsSent() throws Exception {
-        FakeHttpServletResponse failed = send("GET", "/fails/100");
+        FakeHttpServletResponse failed = new FakeHttpServletResponse();
+        failed.proxy().setHeader("X-Outer", "a filter's");
+        servlet.service(FakeHttpServletRequest.create("GET", "/fails/100", null, Map.of()), failed.proxy());
         assertEquals(500, failed.getStatus());
+        assertEquals(List.of("a filter's"), failed.getHeaders().get("X-Outer"));
         assertEquals(List.of("application/json"), failed.getHeaders().get("Content-Type"));
         String body = new String(failed.getBody(), StandardCharsets.UTF_8);
         assertTrue(body, body.startsWith("{") && !body.contains("Secret"));

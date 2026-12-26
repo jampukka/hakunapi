@@ -97,7 +97,12 @@ public class RecordsResponder {
 
     /** A source written for the JAX-RS resources may throw the exception of JAX-RS, which there may be no class for here */
     private static boolean isBadRequest(Exception e) {
-        return e instanceof BadRequestException || "jakarta.ws.rs.BadRequestException".equals(e.getClass().getName());
+        for (Class<?> c = e.getClass(); c != null; c = c.getSuperclass()) {
+            if (c == BadRequestException.class || c.getName().equals("jakarta.ws.rs.BadRequestException")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Answer error(int status, String message) {

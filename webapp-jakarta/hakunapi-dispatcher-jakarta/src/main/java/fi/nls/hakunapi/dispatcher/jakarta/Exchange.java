@@ -6,8 +6,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -44,6 +46,9 @@ public class Exchange {
     private List<String> accept;
     private boolean acceptRead;
 
+    /** What the servlet filters in front have set, which stays on an error that replaces the response */
+    private final Map<String, List<String>> outerHeaders;
+
     private boolean filtered;
     private boolean varyAccept;
     private boolean varySet;
@@ -57,6 +62,19 @@ public class Exchange {
         this.request = request;
         this.response = response;
         this.head = "HEAD".equals(request.getMethod());
+        this.outerHeaders = getHeadersSet(response);
+    }
+
+    private static Map<String, List<String>> getHeadersSet(HttpServletResponse response) {
+        Collection<String> names = response.getHeaderNames();
+        if (names.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, List<String>> headers = new HashMap<>();
+        for (String name : names) {
+            headers.put(name, List.copyOf(response.getHeaders(name)));
+        }
+        return headers;
     }
 
     public HttpServletRequest getRequest() {
@@ -106,6 +124,10 @@ public class Exchange {
                 addSegment(start, decoded.length());
             }
             path = decoded.toString();
+            // The root with parameters: /;jsessionid=1
+            if (segments == 1 && bounds[0] == bounds[1]) {
+                segments = 0;
+            }
         }
         route = router.match(path, bounds, segments);
     }
@@ -425,6 +447,7 @@ public class Exchange {
     void reset() {
         abandon();
         response.reset();
+        outerHeaders.forEach((name, values) -> values.forEach(value -> response.addHeader(name, value)));
         body = null;
         counter = null;
         lengthSet = false;

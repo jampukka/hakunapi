@@ -180,6 +180,8 @@ public class ItemRoutes {
             baos = links == null ? baos : copy(baos);
         } catch (Exception e) {
             LOG.warn(e.getMessage(), e);
+            // The headers may be those of the feature already
+            ex.reset();
             dispatcher.failure(ex, e);
             return;
         }

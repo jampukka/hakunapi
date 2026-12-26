@@ -97,6 +97,7 @@ public class FakeHttpServletResponse implements InvocationHandler {
             return values == null ? null : values.get(0);
         }
         case "getHeaders": return headers.getOrDefault((String) args[0], List.of());
+        case "getHeaderNames": return List.copyOf(headers.keySet());
         case "containsHeader": return headers.containsKey((String) args[0]);
         case "setContentType": set("Content-Type", (String) args[0]); return null;
         case "setCharacterEncoding": return null;

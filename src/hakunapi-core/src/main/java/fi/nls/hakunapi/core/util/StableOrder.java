@@ -19,7 +19,7 @@ public class StableOrder {
 
     /**
      * @return value, where a map without an order of its own is in the order of its keys, also inside other maps and
-     *         lists. One with an order (LinkedHashMap, TreeMap) keeps it.
+     *         lists. A LinkedHashMap and a TreeMap keep theirs; in Collections.unmodifiableMap they cannot be told from others.
      */
     public static Object of(Object value) {
         if (value instanceof Map<?, ?> map) {
