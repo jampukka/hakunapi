@@ -41,10 +41,10 @@ jobs:
       - name: Install libduckdb
         if: matrix.java != '21'
         run: |
-          curl -fsSL -o /tmp/libduckdb.zip https://github.com/duckdb/duckdb/releases/download/v1.5.5/libduckdb-linux-amd64.zip
-          echo "1fb8ce388157d84a25abe685a8a2520bf00c00321821968e4bb398fd766e7abb  /tmp/libduckdb.zip" | sha256sum -c -
+          curl -fsSL -o /tmp/libduckdb.tar.gz https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-shared-libs-linux-amd64.tar.gz
+          echo "e25502612fed533a243b61f23a2a574daad030e7e88906222a5f0ab30d06769e  /tmp/libduckdb.tar.gz" | sha256sum -c -
           mkdir -p "$HOME/libduckdb"
-          unzip -o -q /tmp/libduckdb.zip libduckdb.so -d "$HOME/libduckdb"
+          tar xzf /tmp/libduckdb.tar.gz -C "$HOME/libduckdb" libduckdb.so
           echo "LD_LIBRARY_PATH=$HOME/libduckdb" >> "$GITHUB_ENV"
           echo "DUCKDB_REQUIRED=1" >> "$GITHUB_ENV"
           # hakunapi-encoding-zstd-jakarta: libzstd1 is in every Ubuntu

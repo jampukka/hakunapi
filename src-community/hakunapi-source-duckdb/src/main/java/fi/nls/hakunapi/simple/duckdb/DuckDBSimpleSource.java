@@ -229,6 +229,15 @@ public class DuckDBSimpleSource implements SimpleSource {
         if (httpMetadataCache != null) {
             options.put("enable_http_metadata_cache", httpMetadataCache);
         }
+        // Both since DuckDB 2.0, an older one refuses to start with them
+        String readAheadDepth = cfg.get("duckdb.read_ahead_depth");
+        if (readAheadDepth != null) {
+            options.put("read_ahead_depth", readAheadDepth);
+        }
+        String remoteMaxBlockSize = cfg.get("duckdb.external_file_cache_remote_max_block_size");
+        if (remoteMaxBlockSize != null) {
+            options.put("external_file_cache_remote_max_block_size", remoteMaxBlockSize);
+        }
         return options;
     }
 
