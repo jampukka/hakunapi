@@ -6,7 +6,9 @@ import java.util.List;
 import java.util.Map;
 
 import fi.nls.hakunapi.core.ConformanceClass;
+import fi.nls.hakunapi.core.FeatureServiceConfig;
 import fi.nls.hakunapi.core.FeatureType;
+import fi.nls.hakunapi.core.operation.ApiPath;
 import fi.nls.hakunapi.core.operation.OperationImpl;
 import fi.nls.hakunapi.core.schemas.CollectionInfo;
 import fi.nls.hakunapi.core.schemas.Link;
@@ -73,7 +75,13 @@ public interface ApiExtension extends Closeable {
 
     public List<ConformanceClass> getConformanceClasses();
 
+    /** The JAX-RS resources, for an application that serves with Jersey */
     public List<OperationImpl> getOperations();
+
+    /** What the OpenAPI document tells of this, in an application that serves without JAX-RS. Asked for every document. */
+    public default List<ApiPath> getApiPaths(FeatureServiceConfig service) {
+        return List.of();
+    }
 
     public Map<Class<?>, Object> getInjectables();
 

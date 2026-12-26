@@ -37,7 +37,7 @@ public abstract class ServiceBase {
     }
 
     /** The request as an API extension sees it: the lang parameter is the first of its languages */
-    protected RequestContext toExtensionRequest(ServiceRequest request) {
+    public RequestContext toExtensionRequest(ServiceRequest request) {
         List<String> languages = new ArrayList<>();
         String lang = request.getQueryParameter(LangParam.PARAM_NAME);
         if (lang != null && !lang.isBlank()) {

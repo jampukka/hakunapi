@@ -16,6 +16,11 @@
             <groupId>fi.nls.hakunapi</groupId>
             <artifactId>hakunapi-core</artifactId>
         </dependency>
+        <!-- What both ways of serving share -->
+        <dependency>
+            <groupId>fi.nls.hakunapi</groupId>
+            <artifactId>hakunapi-dispatcher-jakarta</artifactId>
+        </dependency>
         <dependency>
             <groupId>fi.nls.hakunapi</groupId>
             <artifactId>hakunapi-geojson</artifactId>
