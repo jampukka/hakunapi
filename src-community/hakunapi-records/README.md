@@ -46,7 +46,8 @@ As in Features, `bbox` and `datetime` also match records that have no geometry o
    - with a configuration file: a `RecordSourceFactory` listed in
      `META-INF/services/fi.nls.hakunapi.records.RecordSourceFactory`, and its type in the configuration:
      `records.source=mytype`. Without the key the module publishes nothing.
-   - in an application of your own: add `new RecordsApiExtension(source, htmlEnabled, featuresPublished)` to the
+   - in an application of your own (on `hakunapi-dispatcher-jakarta`, or on `hakunapi-simple-servlet-jakarta`, which the
+     application declares itself): add `new RecordsApiExtension(source, htmlEnabled, featuresPublished)` to the
      service's API extensions.
 
 [ExampleRecordSource](../../webapp-jakarta/hakunapi-simple-webapp-test-jakarta/src/test/java/fi/nls/hakunapi/records/ExampleRecordSource.java)

@@ -15,12 +15,14 @@ import fi.nls.hakunapi.core.param.APIParam;
  * A record in the OpenAPI document only: it has no method, the Features operations pass the requests on. See
  * {@link RecordResource}.
  */
-@Path("/collections/{catalogId}/items/{recordId}")
+@Path(RecordPath.PATH)
 public class RecordPath implements DynamicPathOperation, DynamicResponseOperation {
+
+    static final String PATH = "/collections/{catalogId}/items/{recordId}";
 
     @Override
     public List<String> getValidPaths(FeatureServiceConfig service) {
-        return List.of("/collections/{catalogId}/items/{recordId}");
+        return List.of(PATH);
     }
 
     @Override
