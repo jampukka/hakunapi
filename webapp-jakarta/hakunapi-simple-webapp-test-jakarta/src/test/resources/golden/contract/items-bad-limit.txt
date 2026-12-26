@@ -1,0 +1,13 @@
+400
+Access-Control-Allow-Credentials: true
+Access-Control-Allow-Headers: origin, content-type, accept, authorization
+Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS, HEAD
+Access-Control-Allow-Origin: *
+Content-Length: 111
+Content-Type: application/json
+Vary: Accept,Accept-Encoding
+
+{
+  "code" : "400",
+  "description" : "Invalid value for 'limit' - expected integer value between 1 and 1000"
+}

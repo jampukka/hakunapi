@@ -1,0 +1,11 @@
+200
+Access-Control-Allow-Credentials: true
+Access-Control-Allow-Headers: origin, content-type, accept, authorization
+Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS, HEAD
+Access-Control-Allow-Origin: *
+Content-Crs: <http://www.opengis.net/def/crs/OGC/1.3/CRS84>
+Content-Length: 740
+Content-Type: application/geo+json
+Vary: Accept,Accept-Encoding
+
+{"type":"Feature","id":"1","geometry":{"type":"Point","coordinates":[22.511283,0.0000271]},"properties":{"name":"Fence A"},"timeStamp":"-","links":[{"href":"https://localhost/hakuna/collections/fence/items/1?lang=en","rel":"self","type":"application/geo+json","title":"This document"},{"href":"https://localhost/hakuna/collections/fence/items/1?lang=en","rel":"alternate","type":"text/html","title":"This document as html"},{"href":"https://localhost/hakuna/collections/fence/items?lang=en","rel":"collection","type":"text/html","title":"The collection document"},{"href":"https://localhost/hakuna/collections/fence/items/1?f=html&lang=en","rel":"alternate","type":"text/html","title":"This document as html"}]}

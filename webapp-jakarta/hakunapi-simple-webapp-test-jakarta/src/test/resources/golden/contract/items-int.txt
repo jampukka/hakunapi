@@ -1,0 +1,11 @@
+200
+Access-Control-Allow-Credentials: true
+Access-Control-Allow-Headers: origin, content-type, accept, authorization
+Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS, HEAD
+Access-Control-Allow-Origin: *
+Content-Crs: <http://www.opengis.net/def/crs/OGC/1.3/CRS84>
+Content-Length: 873
+Content-Type: application/geo+json
+Vary: Accept,Accept-Encoding
+
+{"type":"FeatureCollection","features":[{"type":"Feature","id":"1","geometry":{"type":"Point","coordinates":[22.5112651,0.000009]},"properties":{"name":"Building A","building_function_id":1}},{"type":"Feature","id":"2","geometry":{"type":"Point","coordinates":[22.511274,0.000018]},"properties":{"name":"Building B","building_function_id":3}}],"timeStamp":"-","links":[{"href":"https://localhost/hakuna/collections/building_part_area/items?lang=en","rel":"self","type":"application/geo+json","title":"This document"},{"href":"https://localhost/hakuna/collections/building_part_area/items?lang=en","rel":"alternate","type":"text/html","title":"This document as html"},{"href":"https://localhost/hakuna/collections/building_part_area/items?f=html&lang=en","rel":"alternate","type":"text/html","title":"This document as html"}],"numberReturned":2}

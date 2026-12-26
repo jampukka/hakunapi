@@ -1,0 +1,76 @@
+200
+Access-Control-Allow-Credentials: true
+Access-Control-Allow-Headers: origin, content-type, accept, authorization
+Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS, HEAD
+Access-Control-Allow-Origin: *
+Content-Language: fi
+Content-Length: 2043
+Content-Type: application/json
+Vary: Accept-Encoding
+
+{
+  "description" : "Peruskäännös suomeksi",
+  "links" : [ {
+    "href" : "https://localhost/hakuna/?lang=fi",
+    "hreflang" : "fi",
+    "rel" : "self",
+    "title" : "This document",
+    "type" : "application/json"
+  }, {
+    "href" : "https://localhost/hakuna/?lang=fi",
+    "hreflang" : "fi",
+    "rel" : "alternate",
+    "title" : "This document",
+    "type" : "text/html"
+  }, {
+    "href" : "https://localhost/hakuna/api?lang=fi",
+    "rel" : "service-desc",
+    "title" : "the API definition",
+    "type" : "application/vnd.oai.openapi+json;version=3.0"
+  }, {
+    "href" : "https://localhost/hakuna/collections?lang=fi",
+    "rel" : "data",
+    "title" : "Information about the feature collections",
+    "type" : "application/json"
+  }, {
+    "href" : "https://localhost/hakuna/conformance?lang=fi",
+    "rel" : "conformance",
+    "title" : "OGC API conformance classes implemented by this server",
+    "type" : "application/json"
+  }, {
+    "href" : "https://localhost/hakuna/collections?lang=fi",
+    "rel" : "data",
+    "title" : "Information about the feature collections",
+    "type" : "text/html"
+  }, {
+    "href" : "https://localhost/hakuna/conformance?lang=fi",
+    "rel" : "conformance",
+    "title" : "OGC API conformance classes implemented by this server",
+    "type" : "text/html"
+  }, {
+    "href" : "https://example.org/metadata",
+    "hreflang" : "en",
+    "rel" : "describedby",
+    "title" : "Dataset metadata",
+    "type" : "application/xml"
+  }, {
+    "href" : "https://example.org/metatiedot",
+    "hreflang" : "fi",
+    "rel" : "describedby",
+    "title" : "Aineiston metatiedot",
+    "type" : "application/xml"
+  }, {
+    "href" : "https://localhost/hakuna/?lang=en",
+    "hreflang" : "en",
+    "rel" : "alternate",
+    "title" : "This document in en",
+    "type" : "application/json"
+  }, {
+    "href" : "https://localhost/hakuna/?lang=sv",
+    "hreflang" : "sv",
+    "rel" : "alternate",
+    "title" : "This document in sv",
+    "type" : "application/json"
+  } ],
+  "title" : "Kielistystestin rajapinta"
+}

@@ -1,0 +1,35 @@
+200
+Access-Control-Allow-Credentials: true
+Access-Control-Allow-Headers: origin, content-type, accept, authorization
+Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS, HEAD
+Access-Control-Allow-Origin: *
+Content-Length: 543
+Content-Type: application/json
+Vary: Accept-Encoding
+
+{
+  "functions" : [ {
+    "arguments" : [ {
+      "title" : "geom",
+      "type" : [ "geometry" ]
+    }, {
+      "title" : "radius_of_buffer",
+      "type" : [ "number" ]
+    } ],
+    "name" : "Buffer",
+    "returns" : [ "geometry" ]
+  }, {
+    "arguments" : [ {
+      "title" : "geom",
+      "type" : [ "geometry" ]
+    }, {
+      "title" : "radius_of_buffer",
+      "type" : [ "number" ]
+    }, {
+      "title" : "buffer_style_parameters",
+      "type" : [ "string" ]
+    } ],
+    "name" : "ST_Buffer",
+    "returns" : [ "geometry" ]
+  } ]
+}
