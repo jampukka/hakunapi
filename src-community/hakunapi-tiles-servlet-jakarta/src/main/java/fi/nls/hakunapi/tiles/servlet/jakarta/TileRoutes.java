@@ -163,14 +163,18 @@ class TileRoutes {
         if (tile.contentEncoding != null) {
             ex.setHeader("Content-Encoding", tile.contentEncoding);
         }
-        if (tile.range.sendfilePath() != null) {
-            tile.setSendfile(ex.getRequest());
+        boolean sendfile = tile.range.sendfilePath() != null;
+        if (sendfile) {
             ex.setContentLength(tile.length);
         } else {
             ex.setHeader(TileAnswer.X_ACCEL_REDIRECT, tile.getRedirectUri());
         }
         ex.getResponse().setContentType(tile.mediaType);
         ex.begin(HttpServletResponse.SC_OK);
+        // Tomcat would send the file also after the headers of a HEAD
+        if (sendfile && !ex.isHead()) {
+            tile.setSendfile(ex.getRequest());
+        }
     }
 
     private static void writeParts(TileAnswer tile, OutputStream out) throws IOException {

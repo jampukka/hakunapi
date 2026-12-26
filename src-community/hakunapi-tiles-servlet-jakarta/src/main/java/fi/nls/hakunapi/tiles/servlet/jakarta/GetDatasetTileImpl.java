@@ -53,7 +53,9 @@ public class GetDatasetTileImpl implements DynamicResponseOperation {
         TileAnswer tile = new TileService(service, tiles, accelerated)
                 .getDatasetTile(tileMatrixSetId, tileMatrix, tileRow, tileCol, collectionsParam, uriInfo.getQueryParameters()::getFirst);
         Response response = TileResponse.toResponse(tile, conditional);
-        if (tile.range != null && tile.range.sendfilePath() != null && response.getStatus() == 200) {
+        // Tomcat would send the file also after the headers of a HEAD
+        if (tile.range != null && tile.range.sendfilePath() != null && response.getStatus() == 200
+                && !"HEAD".equals(request.getMethod())) {
             tile.setSendfile(request);
         }
         return response;
