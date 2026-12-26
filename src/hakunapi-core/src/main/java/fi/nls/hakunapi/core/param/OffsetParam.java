@@ -47,8 +47,11 @@ public class OffsetParam implements GetFeatureParam {
 
         int offset;
         try {
-            offset = Integer.parseUnsignedInt(value);
-        } catch (Exception ignore) {
+            offset = Integer.parseInt(value);
+        } catch (NumberFormatException ignore) {
+            offset = -1;
+        }
+        if (offset < 0) {
             throw new IllegalArgumentException("Invalid value for 'offset' - expected non-negative integer value");
         }
 

@@ -27,6 +27,7 @@ public class SortbyParam implements GetFeatureParam {
         for (GetFeatureCollection c : request.getCollections()) {
             FeatureType ft = c.getFt();
             c.setOrderBy(ft.getOrderBy(value));
+            c.selectAllProperties();
             if (c.getOrderBy() != ft.getDefaultOrderBy()) {
                 // The response differs from that without the parameter: for the links and the key of a cached one
                 request.addQueryParam(getParamName(), value);

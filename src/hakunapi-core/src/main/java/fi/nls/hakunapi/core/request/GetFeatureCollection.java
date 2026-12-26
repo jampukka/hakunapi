@@ -21,8 +21,7 @@ public class GetFeatureCollection {
 
     public GetFeatureCollection(FeatureType ft) {
         this.ft = ft;
-        this.properties = getPropertiesBase(ft);
-        this.properties.addAll(ft.getProperties());
+        selectAllProperties();
         this.filters = new ArrayList<>(ft.getStaticFilters());
     }
 
@@ -75,6 +74,22 @@ public class GetFeatureCollection {
         this.paginationStrategy = paginationStrategy;
     }
 
+    /** Those of the order come first, so set it before */
+    public void selectAllProperties() {
+        properties = getPropertiesBase(ft);
+        if (isOrderedById()) {
+            // The id is there twice, and the cursor can be read from either
+            properties.remove(0);
+        }
+        properties.addAll(ft.getProperties());
+    }
+
+    private boolean isOrderedById() {
+        return orderBy != null && orderBy.size() == 1
+                && orderBy.get(0).getProperty().getName().equals(ft.getId().getName());
+    }
+
+    /** The properties of the order first, a cursor is read from them */
     public List<HakunaProperty> getPropertiesBase(FeatureType ft) {
         List<HakunaProperty> properties = new ArrayList<>();
         if (orderBy != null) {

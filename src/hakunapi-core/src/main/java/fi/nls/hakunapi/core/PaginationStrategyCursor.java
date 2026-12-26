@@ -61,7 +61,7 @@ public class PaginationStrategyCursor implements PaginationStrategy {
         continueByCursor(request);
     }
 
-    /** The collections after the first one: /items has no offset parameter, so their next links are cursors too */
+    /** The next link of a page that was asked by a cursor is a cursor, also for a collection paged by the offset */
     public static void continueByCursor(GetFeatureRequest request) {
         for (GetFeatureCollection c : request.getCollections()) {
             if (c.getPaginationStrategy() == PaginationStrategyOffset.INSTANCE) {
