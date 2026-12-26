@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -359,6 +360,26 @@ public class DuckDBSimpleSourceTest {
             assertEquals(reference("memory_limit", "256MB"), setting(db, "memory_limit"));
             assertEquals("2", setting(db, "threads"));
             assertEquals(tempDirectory, setting(db, "temp_directory"));
+        }
+    }
+
+    @Test
+    public void testRemoteReadOptions() throws Exception {
+        Properties config = new Properties();
+        Map<String, String> options = DuckDBSimpleSource.getOptions(new HakunaConfigParser(config));
+        assertFalse(options.containsKey("read_ahead_depth"));
+        assertFalse(options.containsKey("external_file_cache_remote_max_block_size"));
+
+        config.setProperty("duckdb.read_ahead_depth", "8");
+        config.setProperty("duckdb.external_file_cache_remote_max_block_size", "16777216");
+        options = DuckDBSimpleSource.getOptions(new HakunaConfigParser(config));
+        assertEquals("8", options.get("read_ahead_depth"));
+        assertEquals("16777216", options.get("external_file_cache_remote_max_block_size"));
+
+        assumeFalse("The settings are new in DuckDB 2.0", lib.version.startsWith("v1."));
+        try (DuckDBDatabase db = new DuckDBDatabase(lib, options)) {
+            assertEquals("8", setting(db, "read_ahead_depth"));
+            assertEquals("16777216", setting(db, "external_file_cache_remote_max_block_size"));
         }
     }
 

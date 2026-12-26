@@ -18,8 +18,8 @@ version 1.2 or newer, and fails at startup when it cannot:
 duckdb.library=/opt/duckdb/libduckdb.so
 ```
 
-The library is in the `libduckdb-<platform>.zip` of every
-[DuckDB release](https://github.com/duckdb/duckdb/releases). Install it where the dynamic linker
+The library is in the `duckdb-shared-libs-<platform>.tar.gz` of a
+[DuckDB release](https://github.com/duckdb/duckdb/releases), `libduckdb-<platform>.zip` before 2.0. Install it where the dynamic linker
 finds it (e.g. `/usr/local/lib` + `ldconfig`, or `LD_LIBRARY_PATH`), or point `duckdb.library` at
 it. Extensions (see below) are built per DuckDB version, so a library upgrade downloads them again.
 
@@ -126,6 +126,21 @@ duckdb.enable_http_metadata_cache=true
 
 Do not set this for a file that is replaced in place: DuckDB would keep reading it by the old size
 until a restart, which fails or returns wrong data.
+
+## Reading remote files
+
+Over a network most of a query is waiting. DuckDB 2.0 fetches ahead of what it is decoding, and these tell it how much:
+
+```properties
+# how many scan jobs (row groups) are fetched ahead. default: DuckDB's, -1: by a memory budget; 0 = none
+duckdb.read_ahead_depth=8
+# in bytes, a power of two without a unit. A larger read is split into blocks of this size, fetched side by side. default: DuckDB's, 2097152
+duckdb.external_file_cache_remote_max_block_size=2097152
+```
+
+With a set depth DuckDB has no memory budget for what it fetches ahead, so leave room for that many row groups in
+`duckdb.memory_limit`, for each query that runs at the same time. A deeper read ahead also makes more requests for a query that
+needs only the first rows. An older DuckDB does not know the settings, and the service does not start with them.
 
 ## File access
 
