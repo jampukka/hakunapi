@@ -31,6 +31,7 @@ import fi.nls.hakunapi.core.schemas.ConformanceClasses;
 import fi.nls.hakunapi.core.schemas.FeaturesException;
 import fi.nls.hakunapi.core.schemas.Queryables;
 import fi.nls.hakunapi.core.schemas.Root;
+import fi.nls.hakunapi.core.service.ClientGoneException;
 import fi.nls.hakunapi.core.service.FailureKind;
 import fi.nls.hakunapi.html.OutputFormatHTML;
 import fi.nls.hakunapi.html.model.HTMLContext;
@@ -140,7 +141,11 @@ public class Dispatcher {
             // From fail: it is for the container
             throw e;
         } catch (Exception e) {
-            LOG.error("Exception occured", e);
+            if (ClientGoneException.isIn(e)) {
+                LOG.debug("The client left before the end of the response", e);
+            } else {
+                LOG.error("Exception occured", e);
+            }
             fail(ex, e);
         }
     }

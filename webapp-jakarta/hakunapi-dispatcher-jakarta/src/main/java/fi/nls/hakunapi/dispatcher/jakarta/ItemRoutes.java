@@ -28,6 +28,7 @@ import fi.nls.hakunapi.core.param.LangParam;
 import fi.nls.hakunapi.core.request.GetFeatureRequest;
 import fi.nls.hakunapi.core.schemas.FeaturesException;
 import fi.nls.hakunapi.core.schemas.Link;
+import fi.nls.hakunapi.core.service.ClientGoneException;
 import fi.nls.hakunapi.core.service.FeatureService;
 import fi.nls.hakunapi.core.telemetry.RequestTelemetry;
 import fi.nls.hakunapi.core.telemetry.TelemetrySpan;
@@ -275,7 +276,11 @@ public class ItemRoutes {
             body.write();
             ex.finish();
         } catch (Exception e) {
-            LOG.warn(e.getMessage(), e);
+            if (ClientGoneException.isIn(e)) {
+                LOG.debug("The client left before the end of the response", e);
+            } else {
+                LOG.warn(e.getMessage(), e);
+            }
             dispatcher.fail(ex, e);
         }
     }

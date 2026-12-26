@@ -18,6 +18,7 @@ import java.util.zip.GZIPInputStream;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import fi.nls.hakunapi.core.service.ClientGoneException;
 import fi.nls.hakunapi.core.service.ServiceRequest;
 
 /**
@@ -502,18 +503,30 @@ public class Exchange {
 
         @Override
         public void write(int b) throws IOException {
-            out.write(b);
+            try {
+                out.write(b);
+            } catch (IOException e) {
+                throw new ClientGoneException(e);
+            }
         }
 
         @Override
         public void write(byte[] b, int off, int len) throws IOException {
-            out.write(b, off, len);
+            try {
+                out.write(b, off, len);
+            } catch (IOException e) {
+                throw new ClientGoneException(e);
+            }
         }
 
         @Override
         public void flush() throws IOException {
             if (response.isCommitted()) {
-                out.flush();
+                try {
+                    out.flush();
+                } catch (IOException e) {
+                    throw new ClientGoneException(e);
+                }
             }
         }
 

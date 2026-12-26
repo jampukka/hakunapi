@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import fi.nls.hakunapi.core.schemas.FeaturesException;
+import fi.nls.hakunapi.core.service.ClientGoneException;
 import fi.nls.hakunapi.dispatcher.jakarta.Dispatcher;
 import fi.nls.hakunapi.dispatcher.jakarta.Exchange;
 import fi.nls.hakunapi.dispatcher.jakarta.Preconditions;
@@ -183,7 +184,9 @@ class TileRoutes {
                 tile.parts.get(i).writeTo(out);
             }
         } catch (Exception e) {
-            LOG.warn("Failed to write tile", e);
+            if (!ClientGoneException.isIn(e)) {
+                LOG.warn("Failed to write tile", e);
+            }
             throw new IOException(e);
         }
     }
