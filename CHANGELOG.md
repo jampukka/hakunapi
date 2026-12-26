@@ -58,6 +58,7 @@
 - A query that fails in the middle is no longer a response that looks complete (PostGIS, GeoPackage and FlatGeobuf sources). Before anything has been sent it is an error: 504 when the query ran out of time, 503 with `Retry-After` when the database or the connection pool is overloaded, otherwise 500. After that the connection is cut. A proxy in front should use HTTP/1.1, as HTTP/1.0 cannot tell a cut connection from the end of the response.
 - A GeoPackage or HTML response that could not be written completely fails instead of being sent as it is.
 - 500 responses no longer have the message of the exception, which could tell a file's address or SQL. It is in the log.
+- Records, catalogs and the properties extensions give to collections are written in the same order by every server. A property given as `Map.of` was in an order that varied from one start to another; now it is in the order of its keys. A `LinkedHashMap` keeps its own. The media types of the records in the OpenAPI document no longer vary either.
 - `lang` is accepted on the items also when the service declares no languages, as on the metadata pages.
 - A `filter` of only whitespace is ignored instead of failing with 500.
 - The feature links of the HTML items page work also when the page's address has `offset`.

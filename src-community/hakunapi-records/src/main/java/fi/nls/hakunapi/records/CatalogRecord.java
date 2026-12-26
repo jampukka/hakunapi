@@ -12,6 +12,7 @@ import java.util.Set;
 import org.locationtech.jts.geom.Geometry;
 
 import fi.nls.hakunapi.core.schemas.Link;
+import fi.nls.hakunapi.core.util.StableOrder;
 
 /**
  * A record of a catalog: the core properties of OGC API - Records and any others. Only the id is required.
@@ -208,7 +209,7 @@ public class CatalogRecord {
         if (additional == null) {
             additional = new LinkedHashMap<>();
         }
-        additional.put(name, value);
+        additional.put(name, StableOrder.of(value));
     }
 
     public List<Link> getLinks() {

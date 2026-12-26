@@ -34,6 +34,7 @@ import fi.nls.hakunapi.core.schemas.TemporalExtent;
 import fi.nls.hakunapi.core.schemas.Trs;
 import fi.nls.hakunapi.core.util.CrsUtil;
 import fi.nls.hakunapi.core.util.Links;
+import fi.nls.hakunapi.core.util.StableOrder;
 import fi.nls.hakunapi.core.util.U;
 import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.Schema;
@@ -302,7 +303,7 @@ public class CollectionService extends ServiceBase {
 
     private void addExtensionProperties(CollectionInfo info, FeatureType ft, RequestContext request) {
         for (ApiExtension extension : service.getApiExtensions()) {
-            extension.getCollectionProperties(ft, request).forEach(info::setProperty);
+            StableOrder.ofMap(extension.getCollectionProperties(ft, request)).forEach(info::setProperty);
         }
     }
 

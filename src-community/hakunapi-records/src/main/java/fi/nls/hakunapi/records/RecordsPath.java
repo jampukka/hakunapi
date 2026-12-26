@@ -1,5 +1,6 @@
 package fi.nls.hakunapi.records;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -29,7 +30,10 @@ public class RecordsPath implements DynamicPathOperation, DynamicResponseOperati
 
     @Override
     public Map<String, Class<?>> getResponsesByContentType(FeatureServiceConfig service) {
-        return Map.of(RecordsResponder.GEOJSON, RecordCollectionSchema.class, "text/html", String.class);
+        Map<String, Class<?>> responses = new LinkedHashMap<>();
+        responses.put(RecordsResponder.GEOJSON, RecordCollectionSchema.class);
+        responses.put("text/html", String.class);
+        return responses;
     }
 
 }

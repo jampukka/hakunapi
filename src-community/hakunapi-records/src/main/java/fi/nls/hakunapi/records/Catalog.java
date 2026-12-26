@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 import fi.nls.hakunapi.core.schemas.CollectionInfo;
+import fi.nls.hakunapi.core.util.StableOrder;
 
 /**
  * A collection of records, published at /collections/{id}.
@@ -25,7 +26,7 @@ public record Catalog(String id, String title, String description, List<String> 
             throw new IllegalArgumentException("Invalid catalog id '" + id + "'");
         }
         keywords = keywords == null ? List.of() : keywords;
-        properties = properties == null ? Map.of() : properties;
+        properties = properties == null ? Map.of() : StableOrder.ofMap(properties);
         properties.keySet().forEach(CollectionInfo::checkPropertyName);
         if (properties.containsKey("type")) {
             throw new IllegalArgumentException("The type of a catalog is always Collection");
