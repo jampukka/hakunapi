@@ -127,7 +127,8 @@ public class HakunaPropertyGeometry extends HakunaPropertyDynamic {
                     new Schema<>().$ref("https://geojson.org/schema/Polygon.json"),
                     new Schema<>().$ref("https://geojson.org/schema/MultiPoint.json"),
                     new Schema<>().$ref("https://geojson.org/schema/MultiLineString.json"),
-                    new Schema<>().$ref("https://geojson.org/schema/MultiPolygon.json")
+                    new Schema<>().$ref("https://geojson.org/schema/MultiPolygon.json"),
+                    new Schema<>().$ref("https://geojson.org/schema/GeometryCollection.json")
             ));
         default:
             throw new RuntimeException("Unknown property type");

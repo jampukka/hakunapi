@@ -39,10 +39,11 @@ public class GeometryModeTest extends JerseyTest {
     @Test
     public void testBbox() {
         List<Map<String, Object>> features = JsonPath.read(get(items("bbox").queryParam("crs", EPSG + 3067)), "$.features");
-        assertEquals(3, features.size());
+        assertEquals(4, features.size());
         assertBbox(features.get(0), 300000, 6700000, 300600, 6700600);
         assertBbox(features.get(1), 400000, 6800000, 400000, 6800000);
         assertFalse(features.get(2).containsKey("bbox"));
+        assertBbox(features.get(3), 500000, 6900000, 500100, 6900200);
         for (Map<String, Object> feature : features) {
             assertTrue(feature.containsKey("geometry"));
             assertNull(feature.get("geometry"));
@@ -97,6 +98,26 @@ public class GeometryModeTest extends JerseyTest {
             List<Object> params = JsonPath.read(api, "$.paths['" + path + "'].get.parameters[*]");
             assertTrue(params.toString(), params.toString().contains("geometry-mode"));
         }
+    }
+
+    /** Reprojected and as it is stored, next to the other geometries of the page */
+    @Test
+    public void testGeometryCollection() {
+        for (int srid : new int[] { 4326, 3067 }) {
+            String response = get(items("full").queryParam("crs", EPSG + srid));
+            assertEquals(List.of("MultiPolygon", "Point", "Polygon", "GeometryCollection"),
+                    JsonPath.read(response, "$.features[*].geometry.type"));
+            assertEquals(List.of("Point", "LineString"), JsonPath.read(response, "$.features[3].geometry.geometries[*].type"));
+        }
+        String response = get(items("full").queryParam("crs", EPSG + 3067));
+        List<Number> last = JsonPath.read(response, "$.features[3].geometry.geometries[1].coordinates[1]");
+        assertEquals(500100, last.get(0).intValue());
+        assertEquals(6900200, last.get(1).intValue());
+        assertTrue(get(items("full").queryParam("f", "html")).contains("GeometryCollection"));
+
+        String schema = target("/collections/areas/schema").request().get(String.class);
+        List<String> types = JsonPath.read(schema, "$.properties.geometry.oneOf[*].properties.type.enum[0]");
+        assertTrue(types.toString(), types.contains("GeometryCollection"));
     }
 
     private WebTarget items(String mode) {

@@ -31,10 +31,12 @@ public class HakunaGeometryDuckDBTest {
 
     @Test
     public void testWritesAsEWKBDoes() throws Exception {
-        Geometry g = new WKTReader().read(MULTIPOLYGON);
-        for (int byteOrder : new int[] { ByteOrderValues.LITTLE_ENDIAN, ByteOrderValues.BIG_ENDIAN }) {
-            byte[] wkb = new WKBWriter(2, byteOrder).write(g);
-            assertEquals(log(new HakunaGeometryEWKB(wkb)::write), log(view(wkb)::write));
+        for (String wkt : new String[] { MULTIPOLYGON, "GEOMETRYCOLLECTION (POINT (1 2), " + MULTIPOLYGON + ")" }) {
+            Geometry g = new WKTReader().read(wkt);
+            for (int byteOrder : new int[] { ByteOrderValues.LITTLE_ENDIAN, ByteOrderValues.BIG_ENDIAN }) {
+                byte[] wkb = new WKBWriter(2, byteOrder).write(g);
+                assertEquals(log(new HakunaGeometryEWKB(wkb)::write), log(view(wkb)::write));
+            }
         }
     }
 

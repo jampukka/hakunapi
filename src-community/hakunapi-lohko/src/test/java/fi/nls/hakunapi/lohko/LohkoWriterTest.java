@@ -87,7 +87,11 @@ public class LohkoWriterTest {
                 "MULTIPOLYGON (((0 0, 9 0, 9 9, 0 0), (1 1, 2 1, 2 2, 1 1)), ((-5 -5, -4 -5, -4 -4, -5 -5)))",
                 // The first point again in the middle of a ring, and a ring of points that are the same when rounded
                 "POLYGON ((0 0, 5 0, 0 0, 5 5, 0 0))", "POLYGON ((1 1, 1.00001 1, 1 1.00001, 1 1))",
-                "LINESTRING EMPTY", "POLYGON EMPTY", "MULTIPOINT EMPTY", "MULTILINESTRING EMPTY", "MULTIPOLYGON EMPTY")) {
+                "LINESTRING EMPTY", "POLYGON EMPTY", "MULTIPOINT EMPTY", "MULTILINESTRING EMPTY", "MULTIPOLYGON EMPTY",
+                "GEOMETRYCOLLECTION (POINT (1 2), MULTIPOLYGON (((0 0, 9 0, 9 9, 0 0), (1 1, 2 1, 2 2, 1 1))), POINT EMPTY, POINT (3 4))",
+                "GEOMETRYCOLLECTION (GEOMETRYCOLLECTION (POLYGON ((0 0, 5 0, 0 0, 5 5, 0 0)), GEOMETRYCOLLECTION EMPTY), LINESTRING (0 0, 1 1),"
+                        + " MULTIPOINT ((5 6), (7 8)), MULTILINESTRING ((0 0, 1 1), (5 5, 6 6, 7 8)))",
+                "GEOMETRYCOLLECTION EMPTY", "POLYGON ((0 0, 10 0, 10 10, 0 0))")) {
             rows.add(new Object[] { (long) rows.size(), geom(wkt) });
         }
         rows.add(new Object[] { 100L, null });

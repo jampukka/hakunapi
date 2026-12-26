@@ -9,6 +9,7 @@ import org.locationtech.jts.io.WKBReader;
 
 import fi.nls.hakunapi.core.GeometryWriter;
 import fi.nls.hakunapi.core.geom.WKBBacked;
+import fi.nls.hakunapi.core.geom.HakunaGeometryEWKB;
 import fi.nls.hakunapi.core.geom.HakunaGeometryJTS;
 import fi.nls.hakunapi.core.geom.HakunaGeometryType;
 import fi.nls.hakunapi.gpkg.GPKGGeometry;
@@ -47,7 +48,7 @@ public class HakunaGeometryGPKG implements WKBBacked {
         boolean hasZ = thousands == 1 || thousands == 3;
         boolean hasM = thousands == 2 || thousands == 3;
         dimension = 2 + (hasZ ? 1 : 0) + (hasM ? 1 : 0);
-        type = typeInt & 0x7;
+        type = HakunaGeometryEWKB.getBasicType(typeInt);
         dataStart = bb.position();
     }
 
@@ -119,8 +120,11 @@ public class HakunaGeometryGPKG implements WKBBacked {
             writer.endRing();
             writer.end();
             return;
+        case 7:
+            // Rare enough to go through JTS, as it does when it is reprojected
+            new HakunaGeometryJTS(toJTSGeometry()).write(writer);
+            return;
         default:
-            // TODO handle GeometryCollection
             throw new IllegalArgumentException();
         }
     }
@@ -215,8 +219,9 @@ public class HakunaGeometryGPKG implements WKBBacked {
                 expandToIncludeCurrentPolygon(e);
             }
             break;
+        case 7:
+            return toJTSGeometry().getEnvelopeInternal();
         default:
-            // TODO handle GeometryCollection
             throw new IllegalArgumentException();
         }
 

@@ -10,6 +10,7 @@ import org.locationtech.jts.io.WKBReader;
 import fi.nls.hakunapi.core.GeometryWriter;
 import fi.nls.hakunapi.core.geom.HakunaGeometry;
 import fi.nls.hakunapi.core.geom.HakunaGeometryEWKB;
+import fi.nls.hakunapi.core.geom.HakunaGeometryJTS;
 import fi.nls.hakunapi.core.geom.HakunaGeometryType;
 import fi.nls.hakunapi.simple.duckdb.capi.DuckDBVectors;
 
@@ -116,8 +117,11 @@ public class HakunaGeometryDuckDB implements HakunaGeometry {
             writer.endRing();
             writer.end();
             return;
+        case 7:
+            // Rare enough to go through JTS, as it does when it is reprojected
+            new HakunaGeometryJTS(toJTSGeometry()).write(writer);
+            return;
         default:
-            // TODO handle GeometryCollection
             throw new IllegalArgumentException("Unsupported WKB geometry type " + type);
         }
     }

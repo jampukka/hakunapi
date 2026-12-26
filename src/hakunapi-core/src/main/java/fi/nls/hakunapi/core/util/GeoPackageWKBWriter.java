@@ -38,7 +38,7 @@ public class GeoPackageWKBWriter {
             GeometryCollection c = (GeometryCollection) geom;
             int numGeometries = c.getNumGeometries();
             for (int i = 0; i < numGeometries; i++) {
-                len += length(c.getGeometryN(0), z, m);
+                len += length(c.getGeometryN(i), z, m);
             }
             return len;
         } else {

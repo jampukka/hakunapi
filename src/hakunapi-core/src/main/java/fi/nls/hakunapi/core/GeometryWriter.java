@@ -2,6 +2,11 @@ package fi.nls.hakunapi.core;
 
 import fi.nls.hakunapi.core.geom.HakunaGeometryType;
 
+/**
+ * A geometry is written between {@link #init} and {@link #end}. A GEOMETRYCOLLECTION has the same calls
+ * for each of its members between its own, and nothing else. A writer that cannot write a type throws
+ * from init.
+ */
 public interface GeometryWriter {
 
     public void init(HakunaGeometryType type, int srid, int dimension) throws Exception;

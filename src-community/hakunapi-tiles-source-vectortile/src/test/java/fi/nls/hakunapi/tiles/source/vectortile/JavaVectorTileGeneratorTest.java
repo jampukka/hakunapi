@@ -1,5 +1,6 @@
 package fi.nls.hakunapi.tiles.source.vectortile;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
@@ -19,6 +20,7 @@ import org.junit.Test;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.GeometryFactory;
+import org.locationtech.jts.io.WKTReader;
 
 import fi.nls.hakunapi.core.DatetimeProperty;
 import fi.nls.hakunapi.core.FeatureProducer;
@@ -76,6 +78,26 @@ public class JavaVectorTileGeneratorTest {
         assertTrue(layer.keys.contains("height"));
         assertTrue(layer.values.contains("Town Hall"));
         assertTrue(layer.values.contains(42.0));
+    }
+
+    @Test
+    public void geometryCollectionIsAFeatureOfEachKind() throws Exception {
+        StubFeatureType ft = new StubFeatureType("mixed", HakunaGeometryType.GEOMETRY,
+                Arrays.asList(prop("name", HakunaPropertyType.STRING)));
+        ft.addFeature(7L, new HakunaGeometryJTS(new WKTReader().read("GEOMETRYCOLLECTION (POINT (100 100),"
+                + " GEOMETRYCOLLECTION (POLYGON ((250 250, 750 250, 750 750, 250 250)), POINT (200 200)))")), "a");
+        ft.addFeature(8L, new HakunaGeometryJTS(new WKTReader().read("POINT (300 300)")), "b");
+
+        List<MvtDecoder.Feature> features = MvtDecoder.decodeTile(generate(ft)).get(0).features;
+        assertEquals(3, features.size());
+        // A layer is written from its end
+        int[][] idsAndTypes = { { 8, 1 }, { 7, 3 }, { 7, 1 } };
+        for (int i = 0; i < 3; i++) {
+            assertEquals(idsAndTypes[i][0], features.get(i).id);
+            assertEquals(idsAndTypes[i][1], features.get(i).type);
+        }
+        assertEquals("both points: a command and two pairs", 5, features.get(2).geometry.length);
+        assertArrayEquals(features.get(2).tags, features.get(1).tags);
     }
 
     @Test

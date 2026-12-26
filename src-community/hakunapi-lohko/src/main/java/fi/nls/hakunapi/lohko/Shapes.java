@@ -29,13 +29,16 @@ final class Shapes implements GeometryWriter {
     private final long[] first; // of the ring
     private final long[] now;
 
-    // The members of each level of the geometry being written, in the order the levels are opened
-    private int[] members = new int[64];
+    // The type of the geometry being written and the members of each of its levels, in the order the levels are opened.
+    // A GeometryCollection is a level whose members are geometries, each with a type and levels of its own
+    private int[] numbers = new int[64];
     private int opened;
-    private final int[] open = new int[4];
+    private int[] open = new int[8];
     private int depth;
 
-    private HakunaGeometryType type;
+    private HakunaGeometryType type; // a GeometryCollection when none of its members is being written
+    private int typeAt;
+    private int base; // the depth of the geometry, which is the number of collections it is in
     private int ringDepth; // of a ring that is closed, 0 = the geometry has none
     private boolean written;
     private boolean pointWritten;
@@ -78,38 +81,57 @@ final class Shapes implements GeometryWriter {
 
     @Override
     public void init(HakunaGeometryType type, int srid, int dimension) {
-        if (type == HakunaGeometryType.GEOMETRY || type == HakunaGeometryType.GEOMETRYCOLLECTION) {
+        if (type == HakunaGeometryType.GEOMETRY) {
             throw new IllegalArgumentException("Geometry type " + type + " is not supported");
         }
-        if (written) {
+        if (depth > 0) {
+            numbers[open[depth - 1]]++;
+        } else if (written) {
             throw new IllegalStateException("A second geometry for a feature");
+        } else {
+            opened = 0;
         }
         written = true;
         this.type = type;
-        ringDepth = type == HakunaGeometryType.POLYGON ? 2 : type == HakunaGeometryType.MULTIPOLYGON ? 3 : 0;
-        depth = 0;
-        opened = 0;
+        base = depth;
+        typeAt = opened;
+        addNumber(type.wkbType);
+        ringDepth = type == HakunaGeometryType.POLYGON ? base + 2 : type == HakunaGeometryType.MULTIPOLYGON ? base + 3 : 0;
+        if (type == HakunaGeometryType.GEOMETRYCOLLECTION) {
+            openLevel();
+        }
     }
 
     @Override
     public void startRing() {
-        if (depth > 0) {
-            members[open[depth - 1]]++;
+        if (depth > base) {
+            numbers[open[depth - 1]]++;
         }
-        if (opened == members.length) {
-            members = Arrays.copyOf(members, opened * 2);
+        openLevel();
+    }
+
+    private void openLevel() {
+        if (depth == open.length) {
+            open = Arrays.copyOf(open, depth * 2);
         }
         open[depth++] = opened;
-        members[opened++] = 0;
+        addNumber(0);
+    }
+
+    private void addNumber(int number) {
+        if (opened == numbers.length) {
+            numbers = Arrays.copyOf(numbers, opened * 2);
+        }
+        numbers[opened++] = number;
     }
 
     @Override
     public void endRing() {
         depth--;
-        int n = members[open[depth]];
+        int n = numbers[open[depth]];
         if (depth + 1 == ringDepth && n > 1 && now[0] == first[0] && now[1] == first[1]) {
             // The last point is held until it is known not to be the closing one, which the reader puts back
-            members[open[depth]]--;
+            numbers[open[depth]]--;
         } else if (depth + 1 == ringDepth && n > 1) {
             add();
         }
@@ -117,14 +139,18 @@ final class Shapes implements GeometryWriter {
 
     @Override
     public void end() {
-        if (type == HakunaGeometryType.POINT && opened == 0 && !pointWritten) {
-            shapes.write(0); // POINT EMPTY
-            return;
+        if (type == HakunaGeometryType.GEOMETRYCOLLECTION) {
+            depth--;
+        } else if (type == HakunaGeometryType.POINT && !pointWritten) {
+            numbers[typeAt] = 0; // POINT EMPTY
         }
         pointWritten = false;
-        shapes.write(type.wkbType);
+        if (depth > 0) {
+            type = HakunaGeometryType.GEOMETRYCOLLECTION;
+            return;
+        }
         for (int i = 0; i < opened; i++) {
-            shapes.varint(members[i]);
+            shapes.varint(numbers[i]);
         }
     }
 
@@ -144,12 +170,12 @@ final class Shapes implements GeometryWriter {
     }
 
     private void point(double x, double y, double z, double m) {
-        if (depth <= 1 && (type == HakunaGeometryType.POINT || type == HakunaGeometryType.MULTIPOINT)
+        if (depth - base <= 1 && (type == HakunaGeometryType.POINT || type == HakunaGeometryType.MULTIPOINT)
                 && Double.isNaN(x) && Double.isNaN(y)) {
             return; // How WKB tells POINT EMPTY
         }
-        boolean ring = depth > 0 && depth == ringDepth;
-        int n = depth > 0 ? members[open[depth - 1]]++ : 0;
+        boolean ring = depth > base && depth == ringDepth;
+        int n = depth > base ? numbers[open[depth - 1]]++ : 0;
         if (ring && n > 1) {
             add(); // the one before this was not the last
         }
@@ -167,7 +193,7 @@ final class Shapes implements GeometryWriter {
         if (!ring || n == 0) {
             add();
         }
-        pointWritten = depth == 0;
+        pointWritten = depth == base;
     }
 
     private void add() {

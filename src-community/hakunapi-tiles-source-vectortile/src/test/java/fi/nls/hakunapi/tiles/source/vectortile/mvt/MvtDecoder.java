@@ -16,8 +16,8 @@ public final class MvtDecoder {
     public static final class Feature {
         public long id;
         public int type;
-        int[] tags = new int[0];
-        int[] geometry = new int[0];
+        public int[] tags = new int[0];
+        public int[] geometry = new int[0];
     }
 
     private final byte[] b;

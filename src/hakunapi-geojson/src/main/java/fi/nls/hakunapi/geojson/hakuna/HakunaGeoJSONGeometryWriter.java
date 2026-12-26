@@ -8,10 +8,17 @@ import fi.nls.hakunapi.core.geom.HakunaGeometryType;
 
 public class HakunaGeoJSONGeometryWriter implements GeometryWriter {
 
+    // Of collections inside each other: the JSON writer keeps track of 32 levels
+    private static final int MAX_COLLECTIONS = 8;
+
     protected final HakunaJsonWriter json;
     protected final byte[] fieldName;
     protected final boolean lonLat;
     protected FloatingPointFormatter formatter;
+
+    // GeometryCollections that are open, and whether a geometry with coordinates is
+    private int collections;
+    private boolean coordinates;
 
     public HakunaGeoJSONGeometryWriter(HakunaJsonWriter json, FloatingPointFormatter f, byte[] fieldName, boolean lonLat) {
         this.json = json;
@@ -22,16 +29,31 @@ public class HakunaGeoJSONGeometryWriter implements GeometryWriter {
 
     @Override
     public void init(HakunaGeometryType type, int srid, int dimension) throws IOException {
-        if (fieldName != null) {
+        if (fieldName != null && collections == 0) {
             json.writeFieldName(fieldName);
         }
         json.writeStartObject();
         json.writeFieldName(HakunaGeoJSON.TYPE);
         json.writeStringUnsafe(getTypeUTF8(type));
-        json.writeFieldName(HakunaGeoJSON.COORDINATES);
+        if (type == HakunaGeometryType.GEOMETRYCOLLECTION) {
+            if (++collections > MAX_COLLECTIONS) {
+                throw new IllegalArgumentException("Too many GeometryCollections inside each other!");
+            }
+            json.writeFieldName(HakunaGeoJSON.GEOMETRIES);
+            json.writeStartArray();
+        } else {
+            coordinates = true;
+            json.writeFieldName(HakunaGeoJSON.COORDINATES);
+        }
     }
 
     public void end() throws IOException {
+        if (coordinates) {
+            coordinates = false;
+        } else {
+            json.writeEndArray();
+            collections--;
+        }
         json.writeEndObject();
     }
 
@@ -43,6 +65,7 @@ public class HakunaGeoJSONGeometryWriter implements GeometryWriter {
         case MULTIPOINT: return HakunaGeoJSON.MULTI_POINT;
         case MULTILINESTRING: return HakunaGeoJSON.MULTI_LINESTRING;
         case MULTIPOLYGON: return HakunaGeoJSON.MULTI_POLYGON;
+        case GEOMETRYCOLLECTION: return HakunaGeoJSON.GEOMETRY_COLLECTION;
         default: throw new IllegalArgumentException();
         }
     }

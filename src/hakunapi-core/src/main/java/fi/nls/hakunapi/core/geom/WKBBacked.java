@@ -20,7 +20,10 @@ public interface WKBBacked extends HakunaGeometry {
 
     @Override
     public default NavigableHakunaGeometry toNavigable() {
-        return new NavigableEWKB(this);
+        // The members of a GeometryCollection have layouts of their own
+        return getGeometryType() == HakunaGeometryType.GEOMETRYCOLLECTION.wkbType
+                ? new HakunaGeometryJTS(toJTSGeometry())
+                : new NavigableEWKB(this);
     }
 
 }

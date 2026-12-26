@@ -12,6 +12,10 @@ public class SmileGeometryWriter implements GeometryWriter {
     private final SerializableString fieldName;
     private final double[] c;
 
+    // GeometryCollections that are open, and whether a geometry with coordinates is
+    private int collections;
+    private boolean coordinates;
+
     public SmileGeometryWriter(JsonGenerator json, SerializableString fieldName) {
         this.json = json;
         this.fieldName = fieldName;
@@ -20,11 +24,20 @@ public class SmileGeometryWriter implements GeometryWriter {
 
     @Override
     public void init(HakunaGeometryType type, int srid, int dimension) throws Exception {
-        json.writeName(fieldName);
+        if (collections == 0) {
+            json.writeName(fieldName);
+        }
         json.writeStartObject();
         json.writeName(GeoJSONStrings.TYPE);
         json.writeString(getGeoJSONType(type));
-        json.writeName(GeoJSONStrings.COORDINATES);
+        if (type == HakunaGeometryType.GEOMETRYCOLLECTION) {
+            collections++;
+            json.writeName(GeoJSONStrings.GEOMETRIES);
+            json.writeStartArray();
+        } else {
+            coordinates = true;
+            json.writeName(GeoJSONStrings.COORDINATES);
+        }
     }
 
     private SerializableString getGeoJSONType(HakunaGeometryType type) {
@@ -42,7 +55,7 @@ public class SmileGeometryWriter implements GeometryWriter {
         case MULTIPOLYGON:
             return GeoJSONStrings.MULTI_POLYGON;
         case GEOMETRYCOLLECTION:
-            throw new IllegalArgumentException("Geometry collection not yet supported!");
+            return GeoJSONStrings.GEOMETRY_COLLECTION;
         default:
             throw new IllegalArgumentException();
         }
@@ -50,6 +63,12 @@ public class SmileGeometryWriter implements GeometryWriter {
 
     @Override
     public void end() throws Exception {
+        if (coordinates) {
+            coordinates = false;
+        } else {
+            json.writeEndArray();
+            collections--;
+        }
         json.writeEndObject();
     }
 

@@ -9,6 +9,8 @@ import fi.nls.hakunapi.core.geom.HakunaGeometryType;
 public class EnvelopeGeometryWriter implements GeometryWriter {
 
     private final Envelope envelope = new Envelope();
+    // More than one inside a GeometryCollection
+    private int open;
 
     /** @return the bounds of the last geometry, the same instance every time */
     public Envelope getEnvelope() {
@@ -17,12 +19,14 @@ public class EnvelopeGeometryWriter implements GeometryWriter {
 
     @Override
     public void init(HakunaGeometryType type, int srid, int dimension) {
-        envelope.setToNull();
+        if (open++ == 0) {
+            envelope.setToNull();
+        }
     }
 
     @Override
     public void end() {
-        // NOP
+        open--;
     }
 
     @Override

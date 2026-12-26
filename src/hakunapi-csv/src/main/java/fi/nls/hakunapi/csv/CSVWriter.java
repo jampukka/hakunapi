@@ -46,6 +46,9 @@ public class CSVWriter implements AutoCloseable, Flushable {
     private static final byte[] MULTILINESTRING = "MULTILINESTRING".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] MULTIPOLYGON = "MULTIPOLYGON".getBytes(StandardCharsets.US_ASCII);
 
+    private static final byte[] GEOMETRYCOLLECTION = "GEOMETRYCOLLECTION".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] EMPTY = " EMPTY".getBytes(StandardCharsets.US_ASCII);
+
     private static final byte[] Z = " Z".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] ZM = " ZM".getBytes(StandardCharsets.US_ASCII);
 
@@ -263,6 +266,9 @@ public class CSVWriter implements AutoCloseable, Flushable {
         private boolean isPoint;
         private boolean extended;
         private boolean comma;
+        // GeometryCollections that are open, and whether a geometry with coordinates is
+        private int collections;
+        private boolean coordinates;
 
         public WKT(boolean extended) {
             this.extended = extended;
@@ -270,15 +276,22 @@ public class CSVWriter implements AutoCloseable, Flushable {
 
         @Override
         public void init(HakunaGeometryType type, int srid, int dimension) throws Exception {
+            if (collections > 0) {
+                // The parenthesis of a collection waits for its first member, an empty one has none
+                writeASCII(comma ? COMMA : L_PAREN);
+            } else {
+                writeASCII(QUOTE);
+
+                if (extended) {
+                    String extension = "SRID=" + srid + ";";
+                    writeASCII(extension.getBytes(StandardCharsets.US_ASCII));
+                }
+            }
+
             // The writer is reused for every geometry, so a geometry starts with no state
             isPoint = false;
             comma = false;
-            writeASCII(QUOTE);
-
-            if (extended) {
-                String extension = "SRID=" + srid + ";";
-                writeASCII(extension.getBytes(StandardCharsets.US_ASCII));
-            }
+            coordinates = type != HakunaGeometryType.GEOMETRYCOLLECTION;
 
             switch (type) {
             case POINT:
@@ -300,8 +313,11 @@ public class CSVWriter implements AutoCloseable, Flushable {
             case MULTIPOLYGON:
                 writeASCII(MULTIPOLYGON);
                 break;
-            case GEOMETRY:
             case GEOMETRYCOLLECTION:
+                collections++;
+                writeASCII(GEOMETRYCOLLECTION);
+                break;
+            case GEOMETRY:
                 throw new IllegalArgumentException("Not supported");
             }
 
@@ -323,9 +339,23 @@ public class CSVWriter implements AutoCloseable, Flushable {
         public void end() throws Exception {
             if (isPoint) {
                 endRing();
+                isPoint = false;
             }
-            writeASCII(QUOTE);
-            writeCommaOrLineFeed();
+            if (coordinates) {
+                coordinates = false;
+            } else {
+                if (comma) {
+                    writeASCII(R_PAREN);
+                } else {
+                    writeASCII(EMPTY);
+                }
+                collections--;
+            }
+            comma = true;
+            if (collections == 0) {
+                writeASCII(QUOTE);
+                writeCommaOrLineFeed();
+            }
         }
 
         @Override

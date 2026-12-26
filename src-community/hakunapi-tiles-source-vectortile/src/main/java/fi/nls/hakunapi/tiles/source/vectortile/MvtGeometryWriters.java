@@ -1,6 +1,7 @@
 package fi.nls.hakunapi.tiles.source.vectortile;
 
 import fi.nls.hakunapi.core.geom.HakunaGeometry;
+import fi.nls.hakunapi.core.geom.NavigableHakunaGeometry;
 import fi.nls.hakunapi.core.projection.ProjectionTransformer;
 import fi.nls.hakunapi.tiles.source.vectortile.geom.MvtGeometryEncoder;
 import fi.nls.hakunapi.tiles.source.vectortile.geom.MvtLineGeometryWriter;
@@ -24,6 +25,7 @@ final class MvtGeometryWriters {
         polygon.initTile(proj, minX, maxY, resolution, tileWidth, tileHeight, extent, bufferPixels);
     }
 
+    /** @return false for a GeometryCollection, see {@link #writeCollection} */
     public boolean write(HakunaGeometry geometry) throws Exception {
         int wkb = geometry.getWKBType() & 0x7;
         switch (wkb) {
@@ -51,6 +53,61 @@ final class MvtGeometryWriters {
             return true;
         default:
             return false;
+        }
+    }
+
+    /**
+     * Encodes the members of a GeometryCollection by their kind, as a feature of a tile has only one.
+     * Each kind is then taken with {@link #select(int)}.
+     */
+    public void writeCollection(NavigableHakunaGeometry collection) throws Exception {
+        point.resetFeature();
+        line.resetFeature();
+        polygon.resetFeature();
+        writeMembers(collection);
+        point.end();
+    }
+
+    private void writeMembers(NavigableHakunaGeometry collection) throws Exception {
+        final int n = collection.getNumGeometries();
+        for (int i = 0; i < n; i++) {
+            NavigableHakunaGeometry member = collection.getGeometryN(i);
+            switch (member.getWKBType()) {
+            case 1:
+            case 4:
+                point.writeNavigable(member);
+                break;
+            case 2:
+            case 5:
+                line.writeNavigable(member);
+                break;
+            case 3:
+            case 6:
+                polygon.writeNavigable(member);
+                break;
+            case 7:
+                writeMembers(member);
+                break;
+            default:
+                throw new IllegalArgumentException("Unknown geometry type " + member.getWKBType());
+            }
+        }
+    }
+
+    public void select(int mvtType) {
+        this.mvtType = mvtType;
+        switch (mvtType) {
+        case MvtLayerEncoder.GEOM_POINT:
+            encoder = point.encoder();
+            break;
+        case MvtLayerEncoder.GEOM_LINE:
+            encoder = line.encoder();
+            break;
+        case MvtLayerEncoder.GEOM_POLYGON:
+            encoder = polygon.encoder();
+            break;
+        default:
+            throw new IllegalArgumentException("Unknown MVT geometry type " + mvtType);
         }
     }
 
