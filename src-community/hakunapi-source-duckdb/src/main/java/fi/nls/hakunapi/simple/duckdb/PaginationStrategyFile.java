@@ -40,6 +40,7 @@ class PaginationStrategyFile implements PaginationStrategy {
         GetFeatureCollection c = request.getCollections().get(0);
         if (cursor.getOffset() != ROW_NUMBER_CURSOR) {
             c.setOrderBy(idOrder);
+            c.selectAllProperties();
             PaginationStrategyCursor.INSTANCE.apply(request, cursor);
             return;
         }

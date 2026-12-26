@@ -40,6 +40,7 @@ public class PagingByFileTest {
     private static final String BBOX = "bbox=10,5,30,70";
     private static final String FILTER = "filter=" + encode("kind='n1'");
 
+    private static long largeSize;
     private static RangeServer server;
     private static ItemsServlet servlet;
 
@@ -51,19 +52,25 @@ public class PagingByFileTest {
             c.execute("LOAD spatial");
             c.execute("COPY (SELECT " + id("i") + " AS id, 'n' || i % 4 AS kind, i AS place,"
                     + " CASE WHEN i % 10 = 3 THEN NULL WHEN i % 10 = 4 THEN ST_GeomFromText('POINT EMPTY')"
-                    + " ELSE ST_Point(i % 80, i // 80) END AS geom,"
-                    + " (SELECT string_agg(md5((i * 31 + j)::VARCHAR), '') FROM range(8) s(j)) AS big"
+                    + " ELSE ST_Point(i % 80, i // 80) END AS geom"
                     + " FROM range(" + ROWS + ") t(i) ORDER BY i) TO '" + dir.resolve("a.parquet")
                     + "' (FORMAT parquet, ROW_GROUP_SIZE " + GROUP_ROWS + ")");
+            c.execute("COPY (SELECT i AS id, ST_Point(1, 2) AS geom,"
+                    + " (SELECT string_agg(md5((i * 80 + j)::VARCHAR), '') FROM range(80) s(j)) AS big"
+                    + " FROM range(" + ROWS + ") t(i) ORDER BY i) TO '" + dir.resolve("large.parquet")
+                    + "' (FORMAT parquet, ROW_GROUP_SIZE " + GROUP_ROWS + ")");
         }
+        largeSize = Files.size(dir.resolve("large.parquet"));
         server = new RangeServer(dir);
         Properties config = new Properties();
-        config.put("collections", "byfile,byid,remote");
+        config.put("collections", "byfile,byid,remote,byplace");
         config.put("duckdb.enable_http_metadata_cache", "true");
         config.put("duckdb.threads", "2");
         collection(config, "byfile", dir.resolve("a.parquet").toString());
         collection(config, "byid", dir.resolve("a.parquet").toString());
         collection(config, "remote", server.getUrl("a.parquet"));
+        collection(config, "byplace", dir.resolve("a.parquet").toString());
+        config.put("collections.byplace.pagination", "place");
         config.put("collections.byfile.paging", "file");
         config.put("collections.remote.paging", "file");
         servlet = new ItemsServlet(config);
@@ -85,7 +92,7 @@ public class PagingByFileTest {
         config.put(p + "id.mapping", "id");
         config.put(p + "geometry.mapping", "geom");
         config.put(p + "geometry.type", "POINT");
-        config.put(p + "properties", "kind,place,big");
+        config.put(p + "properties", "kind,place");
         config.put(p + "parameters", "kind");
         config.put(p + "pagination.strategy", "hybrid");
     }
@@ -110,6 +117,8 @@ public class PagingByFileTest {
         // It is not the order of the id
         assertNotEquals(all, walk("byid", "limit=1000"));
         assertEquals(new HashSet<>(all), new HashSet<>(walk("byid", "limit=1000")));
+        // The same order by a property, whose cursor is not the id
+        assertEquals(all, walk("byplace", "limit=1000"));
     }
 
     @Test
@@ -132,6 +141,7 @@ public class PagingByFileTest {
     @Test
     public void testOffset() throws Exception {
         for (String name : List.of("byfile", "remote")) {
+            assertEquals(400, servlet.get("/collections/" + name + "/items?offset=4294967295").status());
             for (int offset : new int[] { 0, 2047, 5500, ROWS }) {
                 List<String> expected = IntStream.range(offset, Math.min(ROWS, offset + 50)).mapToObj(it -> Integer.toString(id(it))).toList();
                 assertEquals(expected, ids(items(name, "limit=50&offset=" + offset)));
@@ -162,7 +172,7 @@ public class PagingByFileTest {
 
     @Test
     public void testManyCollectionsAndSingleItem() throws Exception {
-        for (String collections : List.of("byid,byfile", "byfile,byid")) {
+        for (String collections : List.of("byid,byfile", "byfile,byid", "byplace,byfile")) {
             List<String> expected = new ArrayList<>();
             for (String name : collections.split(",")) {
                 expected.addAll(walk(name, "limit=10000"));
@@ -175,20 +185,22 @@ public class PagingByFileTest {
     }
 
     @Test
-    public void testOnlyTheRowGroupsOfThePageAreFetched() throws Exception {
-        long size = server.ranges.stream().mapToLong(it -> it[1]).max().getAsLong();
-        for (int page : new int[] { 0, 1, 2 }) {
+    public void testOnlyTheRowGroupOfThePageIsFetched() throws Exception {
+        // The first page does not fetch what is after it, nor the last one what is before it
+        for (int offset : new int[] { 5, ROWS - 200 }) {
             Properties config = new Properties();
             config.put("collections", "remote");
             config.put("duckdb.enable_http_metadata_cache", "true");
-            collection(config, "remote", server.getUrl("a.parquet"));
+            collection(config, "remote", server.getUrl("large.parquet"));
+            config.put("collections.remote.properties", "big");
+            config.remove("collections.remote.parameters");
             config.put("collections.remote.paging", "file");
             try (ItemsServlet cold = new ItemsServlet(config)) {
                 server.ranges.clear();
-                JsonNode items = JsonMapper.shared().readTree(cold.get("/collections/remote/items?limit=100&offset=" + (page * GROUP_ROWS + 5)).body());
-                assertEquals(100, items.path("features").size());
+                Answer answer = cold.get("/collections/remote/items?limit=100&offset=" + offset);
+                assertEquals(100, ids(JsonMapper.shared().readTree(answer.body())).size());
                 long bytes = server.ranges.stream().mapToLong(it -> it[1] - it[0]).sum();
-                assertTrue(page + ": " + bytes + " of " + size, bytes < size / 2);
+                assertTrue(offset + ": " + bytes + " of " + largeSize, bytes > largeSize / 10 && bytes < largeSize / 2);
             }
         }
     }
@@ -200,7 +212,7 @@ public class PagingByFileTest {
             config.put("collections", "a");
             String file = Files.createTempDirectory("duckdb-paging").resolve("a.parquet").toString();
             try (DuckDBDatabase db = new DuckDBDatabase(DuckDBTestLibrary.loadOrSkip(), Map.of()); DuckDBConnection c = db.connect()) {
-                c.execute("COPY (SELECT 1 AS id, 'a' AS kind, 2 AS place, 'b' AS big, ST_Point(1, 2) AS geom) TO '" + file + "' (FORMAT parquet)");
+                c.execute("COPY (SELECT 1 AS id, 'a' AS kind, 2 AS place, ST_Point(1, 2) AS geom) TO '" + file + "' (FORMAT parquet)");
             }
             collection(config, "a", file);
             config.put("collections.a.paging", "file");
