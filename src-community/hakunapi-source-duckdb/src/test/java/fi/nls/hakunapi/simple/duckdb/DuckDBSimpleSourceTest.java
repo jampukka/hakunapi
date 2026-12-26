@@ -332,8 +332,8 @@ public class DuckDBSimpleSourceTest {
             try (DuckDBSimpleSource source = new DuckDBSimpleSource()) {
                 source.parse(new HakunaConfigParser(props), url, "roads", SRIDS);
             }
-            // DESCRIBE, parquet_schema and parquet_metadata
-            assertEquals(3, heads.getAndSet(0));
+            // DESCRIBE, parquet_schema, parquet_metadata and parquet_kv_metadata
+            assertEquals(4, heads.getAndSet(0));
 
             props.put("duckdb.enable_http_metadata_cache", "true");
             try (DuckDBSimpleSource source = new DuckDBSimpleSource()) {
@@ -343,6 +343,17 @@ public class DuckDBSimpleSourceTest {
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    public void testIsWkbGeometry() {
+        String geo = "{\"version\":\"1.1.0\",\"primary_column\":\"geom\",\"columns\":{\"geom\":{\"encoding\":\"WKB\"},"
+                + "\"point\":{\"encoding\":\"point\"}}}";
+        assertTrue(DuckDBSimpleSource.isWkbGeometry(geo, "geom"));
+        assertFalse(DuckDBSimpleSource.isWkbGeometry(geo, "point"));
+        assertFalse(DuckDBSimpleSource.isWkbGeometry(geo, "other"));
+        assertFalse(DuckDBSimpleSource.isWkbGeometry("not json", "geom"));
+        assertFalse(DuckDBSimpleSource.isWkbGeometry("{}", "geom"));
     }
 
     @Test

@@ -39,6 +39,8 @@ import fi.nls.hakunapi.simple.duckdb.capi.DuckDBConnection;
 import fi.nls.hakunapi.simple.duckdb.capi.DuckDBDatabase;
 import fi.nls.hakunapi.simple.duckdb.capi.DuckDBLibrary;
 import fi.nls.hakunapi.simple.duckdb.capi.DuckDBResult;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * {@link SimpleSource} reading GeoParquet files through DuckDB + its {@code spatial} extension.
@@ -113,6 +115,9 @@ public class DuckDBSimpleSource implements SimpleSource {
                     throw new SQLException(e.getMessage().replace(s3Secret, "CREATE SECRET"));
                 }
             }
+            // DuckDB 2.0 fetches the whole row group, the unused columns too, for a query that reads a GEOMETRY.
+            // A BLOB is fetched alone, so the geometry is read as the WKB that it is, see isWkbGeometry
+            setIfKnown(c, "enable_geoparquet_conversion", "false");
             // Initialises the secret manager, which reads its directory: a remote read fails without this
             c.execute("SELECT count(*) FROM duckdb_secrets()");
 
@@ -125,6 +130,13 @@ public class DuckDBSimpleSource implements SimpleSource {
             c.execute("SET allowed_directories = " + toList(directories));
             c.execute("SET enable_external_access = false");
             c.execute("SET lock_configuration = true");
+        }
+    }
+
+    /** Not every DuckDB version has every setting */
+    private static void setIfKnown(DuckDBConnection c, String setting, String value) throws SQLException {
+        if (!c.queryStrings("SELECT name FROM duckdb_settings() WHERE name = '" + setting + "'").isEmpty()) {
+            c.execute("SET GLOBAL " + setting + " = " + value);
         }
     }
 
@@ -367,7 +379,10 @@ public class DuckDBSimpleSource implements SimpleSource {
         // Geometry property (config-driven SRID + type)
         if (geometryMapping != null) {
             String geometryColumnType = getColumnType(columnTypes, geometryMapping);
-            if (geometryColumnType == null || !geometryColumnType.toUpperCase().startsWith("GEOMETRY")) {
+            ft.setGeometryWkb("BLOB".equalsIgnoreCase(geometryColumnType)
+                    && isWkbGeometry(ds, files, fileNames.size(), getColumnName(columnTypes, geometryMapping)));
+            if (!ft.isGeometryWkb()
+                    && (geometryColumnType == null || !geometryColumnType.toUpperCase().startsWith("GEOMETRY"))) {
                 throw new IllegalArgumentException(String.format(
                         "Geometry column %s of %s is %s, not GEOMETRY. Is the file GeoParquet?",
                         geometryMapping, parquetPath, geometryColumnType));
@@ -476,6 +491,26 @@ public class DuckDBSimpleSource implements SimpleSource {
             }
         }
         return result;
+    }
+
+    /** Whether the GeoParquet metadata of every file says that the column is a geometry, in WKB */
+    private static boolean isWkbGeometry(DuckDBDatabase ds, String files, int fileCount, String column)
+            throws SQLException {
+        List<String[]> metadata;
+        try (DuckDBConnection c = ds.connect()) {
+            metadata = c.queryStrings(
+                    "SELECT decode(value) FROM parquet_kv_metadata(" + files + ") WHERE decode(key) = 'geo'");
+        }
+        return metadata.size() == fileCount && metadata.stream().allMatch(it -> isWkbGeometry(it[0], column));
+    }
+
+    protected static boolean isWkbGeometry(String geo, String column) {
+        try {
+            return "WKB".equalsIgnoreCase(
+                    new JsonMapper().readTree(geo).path("columns").path(column).path("encoding").asString(""));
+        } catch (JacksonException e) {
+            return false;
+        }
     }
 
     /** file_name, name, repetition_type and num_children (null for a leaf) of every schema element */

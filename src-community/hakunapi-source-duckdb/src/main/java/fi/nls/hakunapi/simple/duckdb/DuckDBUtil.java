@@ -111,7 +111,9 @@ public class DuckDBUtil {
                 if (!columnToIndex.containsKey(key)) {
                     int i = columnToIndex.size();
                     columnToIndex.put(key, i);
-                    String s = SQLUtil.toSQL(table, column);
+                    String s = property.getType() == HakunaPropertyType.GEOMETRY
+                            ? geometry(property, column)
+                            : SQLUtil.toSQL(table, column);
                     if (property.getType() == HakunaPropertyType.GEOMETRY) {
                         HakunaPropertyGeometry g = (HakunaPropertyGeometry) property;
                         // DuckDB spatial emits plain WKB, read in place by HakunaGeometryDuckDB (SRID 0).
@@ -128,6 +130,18 @@ public class DuckDBUtil {
                 }
             }
         }
+    }
+
+    /** The geometry column as a DuckDB GEOMETRY, whichever way the file is read */
+    public static String geometry(HakunaProperty property) {
+        return geometry(property, property.getColumn());
+    }
+
+    private static String geometry(HakunaProperty property, String column) {
+        String s = SQLUtil.toSQL(property.getTable(), column);
+        return property.getFeatureType() instanceof SQLFeatureType ft && ft.isGeometryWkb()
+                ? "ST_GeomFromWKB(" + s + ")"
+                : s;
     }
 
     /** CRS84 is EPSG:4326 in XY order, which is what {@link #transform} produces. */

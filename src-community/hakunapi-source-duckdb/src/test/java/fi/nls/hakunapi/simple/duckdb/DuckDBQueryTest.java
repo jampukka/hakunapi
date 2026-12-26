@@ -125,7 +125,7 @@ public class DuckDBQueryTest {
         many = readCollection(source, cfg, "many");
     }
 
-    private static FeatureType readCollection(DuckDBSimpleSource source, HakunaConfigParser cfg, String collection)
+    static FeatureType readCollection(DuckDBSimpleSource source, HakunaConfigParser cfg, String collection)
             throws Exception {
         FeatureType ft = cfg.readCollection(null, Map.of(source.getType(), source), collection);
         // Storage and request are both 4326
@@ -457,6 +457,10 @@ public class DuckDBQueryTest {
     public void testTimeoutCountsOnlyTheTimeInDuckDB() throws Exception {
         try (DuckDBDatabase db = new DuckDBDatabase(lib, Map.of());
                 QueryTimeout timeout = new QueryTimeout(1)) {
+            // As in the instance that the collection was read with
+            try (DuckDBConnection c = db.connect()) {
+                c.execute("SET GLOBAL enable_geoparquet_conversion = false");
+            }
             SimpleDuckDB producer = new SimpleDuckDB(db, timeout);
             GetFeatureCollection col = new GetFeatureCollection(many);
             producer.getFeatures(request(LimitParam.UNLIMITED), col).close();

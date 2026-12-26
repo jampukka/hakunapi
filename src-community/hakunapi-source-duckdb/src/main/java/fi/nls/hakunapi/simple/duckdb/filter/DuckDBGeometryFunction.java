@@ -8,6 +8,7 @@ import org.locationtech.jts.io.WKBWriter;
 
 import fi.nls.hakunapi.core.filter.Filter;
 import fi.nls.hakunapi.core.property.HakunaProperty;
+import fi.nls.hakunapi.simple.duckdb.DuckDBUtil;
 import fi.nls.hakunapi.simple.duckdb.SQLFeatureType;
 import fi.nls.hakunapi.simple.duckdb.SQLUtil;
 import fi.nls.hakunapi.simple.duckdb.capi.DuckDBPreparedStatement;
@@ -38,7 +39,7 @@ public abstract class DuckDBGeometryFunction implements SQLFilter {
     public String toSQL(Filter filter) {
         HakunaProperty prop = filter.getProp();
         // DuckDB spatial ST_GeomFromWKB takes a single WKB blob argument (no SRID).
-        String exact = String.format("%s(%s, ST_GeomFromWKB(?))", getFunctionName(), SQLUtil.toSQL(prop));
+        String exact = String.format("%s(%s, ST_GeomFromWKB(?))", getFunctionName(), DuckDBUtil.geometry(prop));
         if (!usesCovering(filter)) {
             return exact;
         }
