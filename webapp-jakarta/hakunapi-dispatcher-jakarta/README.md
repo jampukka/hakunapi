@@ -8,7 +8,8 @@ The API of a Hakunapi service as one plain `HttpServlet`, without JAX-RS (Jersey
 | webapp | `hakunapi-simple-webapp-jakarta` (`features.war`) | `hakunapi-dispatcher-webapp-jakarta` (`features-dispatcher.war`) |
 | in an application | `*Impl` classes in a `ResourceConfig` | `DispatcherServlet` |
 
-Both read the same configuration file. Differences in what they answer: a method other than `GET`, `HEAD` and `OPTIONS`
+Both read the same configuration file. An `Accept-Language`, `If-None-Match` or `If-Match` that does not parse is ignored
+here (JAX-RS: 500). Other differences in what they answer: a method other than `GET`, `HEAD` and `OPTIONS`
 gets a 405 (JAX-RS: 500), and `/`, `/collections` and `/api` answer `Accept: */*` always with HTML when the service has
 it (JAX-RS: HTML or JSON, by the order the JVM happens to give the methods of a class in).
 

@@ -172,14 +172,20 @@ public class Negotiation {
 
     /**
      * Accept-Language tags in order of preference. No header or a wildcard is "und" (Locale.ROOT), which LangNegotiation
-     * treats as no preference.
-     *
-     * @throws IllegalArgumentException if the header does not parse
+     * treats as no preference. So is a header that does not parse, such as en_US.
      */
-    public static List<String> acceptLanguages(String header) throws IllegalArgumentException {
+    public static List<String> acceptLanguages(String header) {
         if (header == null || header.isBlank()) {
             return NO_LANGUAGE_PREFERENCE;
         }
+        try {
+            return parseLanguages(header);
+        } catch (IllegalArgumentException e) {
+            return NO_LANGUAGE_PREFERENCE;
+        }
+    }
+
+    private static List<String> parseLanguages(String header) throws IllegalArgumentException {
         List<Range> ranges = new ArrayList<>();
         // Nothing after the last comma is fine, nothing between two is not
         for (String part : header.strip().split(",")) {

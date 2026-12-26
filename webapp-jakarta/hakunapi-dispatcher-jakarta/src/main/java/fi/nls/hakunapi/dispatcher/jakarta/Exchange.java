@@ -247,18 +247,8 @@ public class Exchange {
 
     /** What the services read of a request */
     public ServiceRequest getServiceRequest() {
-        return new ServiceRequest(getPath(), getQueryParams(), this::getLanguages,
+        return new ServiceRequest(getPath(), getQueryParams(), () -> Negotiation.acceptLanguages(getHeader("Accept-Language")),
                 request.getUserPrincipal(), getHeaders(), this::getHeader);
-    }
-
-    /** A header that does not parse is a failure of the request as a whole, as with JAX-RS: not of a parameter, nor of a variant */
-    private List<String> getLanguages() {
-        try {
-            return Negotiation.acceptLanguages(getHeader("Accept-Language"));
-        } catch (IllegalArgumentException e) {
-            varyAccept = false;
-            throw new IllegalStateException(e.getMessage(), e);
-        }
     }
 
     private Map<String, String> getHeaders() {

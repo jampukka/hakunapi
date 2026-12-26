@@ -1,7 +1,6 @@
 package fi.nls.hakunapi.dispatcher.jakarta;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThrows;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -76,8 +75,8 @@ public class NegotiationTest {
     public void testAcceptLanguages() {
         assertEquals(List.of("und"), Negotiation.acceptLanguages(null));
         assertEquals(List.of("sv", "en-GB", "fi", "und"), Negotiation.acceptLanguages("fi;q=0.5, *;q=0.1, sv, en-gb;q=1."));
-        for (String invalid : new String[] { "!!bad", "fi;q=zz", "fi;q=2", "fi;q", "fi,,sv" }) {
-            assertThrows(invalid, IllegalArgumentException.class, () -> Negotiation.acceptLanguages(invalid));
+        for (String invalid : new String[] { "!!bad", "en_US", "fi, en_US", "fi;q=zz", "fi;q=2", "fi;q", "fi,,sv" }) {
+            assertEquals(invalid, List.of("und"), Negotiation.acceptLanguages(invalid));
         }
     }
 

@@ -4,7 +4,7 @@ import java.util.Enumeration;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-/** If-Match and If-None-Match (RFC 9110, 13.1) */
+/** If-Match and If-None-Match (RFC 9110, 13.1). One with something that is not a tag is as if it had not been sent. */
 public class Preconditions {
 
     private Preconditions() {
@@ -14,19 +14,21 @@ public class Preconditions {
     /**
      * @param tag of what would be answered: "..." or, a weak one, W/"..."
      * @return 304 when the client has it already, 412 when it wants another one, 0 when it is to be sent
-     * @throws IllegalArgumentException if a header has something that is not a tag
      */
-    public static int evaluate(HttpServletRequest request, String tag) throws IllegalArgumentException {
-        Enumeration<String> ifMatch = request.getHeaders("If-Match");
-        if (ifMatch != null && ifMatch.hasMoreElements()) {
-            // The comparison is a strong one, which a weak tag never passes
-            return matches(ifMatch, tag.startsWith("W/") ? null : tag, true) ? 0 : 412;
+    public static int evaluate(HttpServletRequest request, String tag) {
+        // The comparison is a strong one, which a weak tag never passes
+        Boolean ifMatch = matches(request.getHeaders("If-Match"), tag.startsWith("W/") ? null : tag, true);
+        if (ifMatch != null) {
+            return ifMatch ? 0 : 412;
         }
-        Enumeration<String> ifNoneMatch = request.getHeaders("If-None-Match");
-        return ifNoneMatch != null && ifNoneMatch.hasMoreElements() && matches(ifNoneMatch, tag, false) ? 304 : 0;
+        return Boolean.TRUE.equals(matches(request.getHeaders("If-None-Match"), tag, false)) ? 304 : 0;
     }
 
-    private static boolean matches(Enumeration<String> values, String tag, boolean strong) {
+    /** @return null if there is no header, or it is to be ignored */
+    private static Boolean matches(Enumeration<String> values, String tag, boolean strong) {
+        if (values == null || !values.hasMoreElements()) {
+            return null;
+        }
         int from = tag != null && tag.startsWith("W/") ? 2 : 0;
         boolean matches = false;
         while (values.hasMoreElements()) {
@@ -38,7 +40,7 @@ public class Preconditions {
                 int start = value.startsWith("W/", i) ? i + 2 : i;
                 int end = start < value.length() && value.charAt(start) == '"' ? value.indexOf('"', start + 1) : -1;
                 if (end < 0) {
-                    throw new IllegalArgumentException("Error parsing entity tag: " + value);
+                    return null;
                 }
                 // From the quote on: a weak and a strong tag are the same here
                 int length = end + 1 - start;

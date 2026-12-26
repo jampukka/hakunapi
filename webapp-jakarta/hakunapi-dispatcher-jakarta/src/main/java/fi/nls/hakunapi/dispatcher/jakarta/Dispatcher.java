@@ -258,7 +258,7 @@ public class Dispatcher {
                     Negotiation.acceptLanguages(ex.getHeader("Accept-Language")));
             return new HTMLContext<>(service.localized(lang), service.getCurrentServerURL(ex::getHeader), model, lang, languages);
         } catch (RuntimeException e) {
-            // A header that does not parse may be the very error being reported, the JSON will do
+            // What fails the page may be the very error being reported, the JSON will do
             LOG.debug("No HTML page for an error", e);
             return null;
         }
