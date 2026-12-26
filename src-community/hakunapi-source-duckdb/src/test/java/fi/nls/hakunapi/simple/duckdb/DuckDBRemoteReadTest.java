@@ -133,7 +133,8 @@ public class DuckDBRemoteReadTest {
 
     @Test
     public void testFeatureById() throws Exception {
-        Fetched one = fetch("mixed", List.of("id=1234"), 0, LimitParam.UNLIMITED);
+        // A request for one feature sets no limit
+        Fetched one = fetch("mixed", List.of("id=1234"), 0, new GetFeatureRequest().getLimit());
         assertEquals(1, one.rows.size());
         assertEquals(1, one.part("id"), 0);
         assertEquals(1, one.rowGroups("code"));
@@ -326,12 +327,14 @@ public class DuckDBRemoteReadTest {
         List<HakunaProperty> properties = new ArrayList<>(List.of(ft.getId(), ft.getGeom()));
         properties.addAll(ft.getProperties());
         col.setProperties(properties);
-        col.setOrderBy(List.of(new OrderBy(ft.getId(), ascending)));
+        // The order of a page is that of the collection, in which the id is not the same object
+        HakunaProperty order = ft.getDefaultOrderBy().get(0).getProperty();
+        col.setOrderBy(List.of(new OrderBy(order, ascending)));
         for (String filter : filters) {
             if (filter.equals("bbox")) {
                 col.addFilter(Filter.intersects(ft.getGeom(), new GeometryFactory().toGeometry(new Envelope(0, 70, 0, 50))));
             } else if (filter.startsWith("id>=")) {
-                col.addFilter(Filter.greaterThanOrEqualTo(ft.getId(), filter.substring(4)));
+                col.addFilter(Filter.greaterThanOrEqualTo(order, filter.substring(4)));
             } else {
                 String[] parts = filter.split("=");
                 col.addFilter(Filter.equalTo(properties.stream()

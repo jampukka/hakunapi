@@ -150,7 +150,7 @@ The source also chooses how a remote file is read, by the statistics in its foot
 - When a filter on other than the geometry leaves few rows, or a feature is asked by its id, the rows are found first by
   the columns of the filter and the order, and the other columns are fetched only of the row groups that have them.
 - With `duckdb.enable_http_metadata_cache=true` a page in the order of an integer id, with no other filters than on the id,
-  is read only as far as the row groups that surely have it. This leaves out nothing in a file that is not in the order of its id.
+  is read only as far as the row groups that surely have it. Not when `table` has a glob, whose files may come and go. This leaves out nothing in a file that is not in the order of its id.
 
 DuckDB makes at least one request for each row group it reads. A file whose row groups are small (a few hundred kB) thus
 takes many: larger row groups, and rows sorted by what is asked for, make remote reads quicker.
@@ -236,7 +236,8 @@ collections.roads.table=/data/roads-north.parquet,/data/roads-south.parquet
 ```
 
 - Every file, also every file a glob matches, must have the same column names (case included) and
-  types; the order may differ. This is checked at startup, which fails on a difference.
+  types; the order may differ. This is checked at startup, which fails on a difference. The CRS that GeoParquet
+  tells for the geometry must be the same too.
 - Ids must be unique across the files, or fetching by id returns only one of the features. This is
   not checked.
 - The list is split at every comma and there is no escape, so a path or URL containing a comma cannot

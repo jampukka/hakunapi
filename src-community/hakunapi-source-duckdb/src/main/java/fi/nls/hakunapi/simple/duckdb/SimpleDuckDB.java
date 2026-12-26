@@ -127,12 +127,13 @@ public class SimpleDuckDB implements FeatureProducer {
     private static boolean findsRowsFirst(SQLFeatureType ft, GetFeatureCollection col, int limit, int offset) {
         List<OrderBy> orderBy = col.getOrderBy();
         FileStatistics statistics = ft.getStatistics();
-        if (limit == LimitParam.UNLIMITED) {
-            // Without a limit the rows come in the order of the file, so just for one that is looked up
-            return statistics != null && col.getFilters().stream()
-                    .anyMatch(it -> it.getOp() == FilterOp.EQUAL_TO && it.getProp() == ft.getId());
+        if (statistics != null && col.getFilters().stream()
+                .anyMatch(it -> it.getOp() == FilterOp.EQUAL_TO && FileStatistics.isSameColumn(it.getProp(), ft.getId()))) {
+            // One that is looked up. It has no order, and no limit of its own either
+            return true;
         }
-        if (orderBy == null || orderBy.isEmpty()) {
+        if (limit == LimitParam.UNLIMITED || orderBy == null || orderBy.isEmpty()) {
+            // The rows come in the order of the file
             return false;
         }
         return offset >= DEEP_OFFSET
@@ -153,7 +154,7 @@ public class SimpleDuckDB implements FeatureProducer {
         case LESS_THAN_OR_EQUAL_TO:
         case GREATER_THAN:
         case GREATER_THAN_OR_EQUAL_TO:
-            return orderBy.stream().noneMatch(it -> it.getProperty() == filter.getProp());
+            return orderBy.stream().noneMatch(it -> FileStatistics.isSameColumn(it.getProperty(), filter.getProp()));
         default:
             return !(filter.getValue() instanceof Geometry);
         }

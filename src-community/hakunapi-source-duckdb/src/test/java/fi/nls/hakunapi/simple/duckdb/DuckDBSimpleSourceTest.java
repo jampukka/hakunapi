@@ -346,6 +346,38 @@ public class DuckDBSimpleSourceTest {
     }
 
     @Test
+    public void testFilesWithDifferentCrsAreRefused() throws Exception {
+        DuckDBLibrary lib = DuckDBTestLibrary.loadOrSkip();
+        Path dir = Files.createTempDirectory("duckdb-crs");
+        String geo = "{\"version\":\"1.1.0\",\"primary_column\":\"geom\",\"columns\":{\"geom\":{\"encoding\":\"WKB\","
+                + "\"geometry_types\":[]%s}}}";
+        String epsg = ",\"crs\":{\"id\":{\"authority\":\"EPSG\",\"code\":3067}}";
+        try (DuckDBDatabase db = new DuckDBDatabase(lib, Map.of()); DuckDBConnection c = db.connect()) {
+            for (String[] file : new String[][] { { "a", epsg }, { "b", epsg }, { "crs84", "" } }) {
+                c.execute("COPY (SELECT 1 AS id, '\\x01\\x01\\x00\\x00\\x00'::BLOB || repeat('\\x00', 16)::BLOB AS geom) TO '"
+                        + dir.resolve(file[0] + ".parquet") + "' (FORMAT parquet, KV_METADATA {geo: '" + String.format(geo, file[1]) + "'})");
+            }
+        }
+        for (String second : List.of("b", "crs84")) {
+            Properties props = new Properties();
+            props.put("collections.roads.table", dir.resolve("a.parquet") + "," + dir.resolve(second + ".parquet"));
+            props.put("collections.roads.id.mapping", "id");
+            props.put("collections.roads.geometry.mapping", "geom");
+            props.put("collections.roads.geometry.type", "POINT");
+            props.put("collections.roads.srid.storage", Integer.toString(SRIDS[0]));
+            try (DuckDBSimpleSource source = new DuckDBSimpleSource()) {
+                if (second.equals("b")) {
+                    source.parse(new HakunaConfigParser(props), dir, "roads", SRIDS);
+                } else {
+                    String message = assertThrows(IllegalArgumentException.class,
+                            () -> source.parse(new HakunaConfigParser(props), dir, "roads", SRIDS)).getMessage();
+                    assertTrue(message, message.contains("EPSG:3067") && message.contains("OGC:CRS84"));
+                }
+            }
+        }
+    }
+
+    @Test
     public void testIsWkbGeometry() {
         String geo = "{\"version\":\"1.1.0\",\"primary_column\":\"geom\",\"columns\":{\"geom\":{\"encoding\":\"WKB\"},"
                 + "\"point\":{\"encoding\":\"point\"}}}";

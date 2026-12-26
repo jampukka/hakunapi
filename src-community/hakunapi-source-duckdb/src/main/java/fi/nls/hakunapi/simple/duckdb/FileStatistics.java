@@ -107,6 +107,11 @@ class FileStatistics {
         }
     }
 
+    /** The order of a collection has its id in a wrapper, so not the same object. A composite or static one has no column. */
+    static boolean isSameColumn(HakunaProperty a, HakunaProperty b) {
+        return a == b || a != null && b != null && a.getColumn() != null && a.getColumn().equalsIgnoreCase(b.getColumn());
+    }
+
     /**
      * An additional filter for a page of the features in the order of their id, which every row of the page passes:
      * the row groups that lie wholly before it have enough rows for the page. DuckDB learns such a bound only
@@ -116,13 +121,13 @@ class FileStatistics {
      * @return null when the filters are of something else than the id, or there are not that many rows
      */
     Filter getPageBound(HakunaProperty id, List<Filter> filters, List<OrderBy> orderBy, long rows) {
-        if (ids.length == 0 || orderBy == null || orderBy.size() != 1 || orderBy.get(0).getProperty() != id) {
+        if (ids.length == 0 || orderBy == null || orderBy.size() != 1 || !isSameColumn(orderBy.get(0).getProperty(), id)) {
             return null;
         }
         long from = Long.MIN_VALUE;
         long to = Long.MAX_VALUE;
         for (Filter filter : filters) {
-            if (filter.getProp() != id || !(filter.getValue() instanceof Integer || filter.getValue() instanceof Long)) {
+            if (!isSameColumn(filter.getProp(), id) || !(filter.getValue() instanceof Integer || filter.getValue() instanceof Long)) {
                 return null;
             }
             long value = ((Number) filter.getValue()).longValue();

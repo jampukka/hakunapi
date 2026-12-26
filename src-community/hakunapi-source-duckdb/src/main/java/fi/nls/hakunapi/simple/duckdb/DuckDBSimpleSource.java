@@ -40,6 +40,7 @@ import fi.nls.hakunapi.simple.duckdb.capi.DuckDBDatabase;
 import fi.nls.hakunapi.simple.duckdb.capi.DuckDBLibrary;
 import fi.nls.hakunapi.simple.duckdb.capi.DuckDBResult;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -309,8 +310,11 @@ public class DuckDBSimpleSource implements SimpleSource {
         Set<String> notNull = getRequiredColumns(schema);
         boolean remote = Arrays.stream(parquetPaths).anyMatch(DuckDBSimpleSource::isRemote);
         if (isStats(nullability) || remote) {
-            // Rows are left out by the statistics only of files that are promised to stay as they are
-            boolean unchanging = Boolean.parseBoolean(cfg.get("duckdb.enable_http_metadata_cache"));
+            // Rows are left out by the statistics only of files that are promised to stay as they are. That is not
+            // promised of a local file, nor that a file of a glob stays there
+            boolean unchanging = Boolean.parseBoolean(cfg.get("duckdb.enable_http_metadata_cache"))
+                    && Arrays.stream(parquetPaths).allMatch(DuckDBSimpleSource::isRemote)
+                    && fileNames.equals(List.of(parquetPaths));
             String idColumn = getColumnName(columnTypes, unquote(cfg.get(p + "id.mapping")));
             List<String[]> statistics = getColumnStatistics(ds, files, unchanging ? idColumn : null);
             if (isStats(nullability)) {
@@ -523,7 +527,25 @@ public class DuckDBSimpleSource implements SimpleSource {
             metadata = c.queryStrings(
                     "SELECT decode(value) FROM parquet_kv_metadata(" + files + ") WHERE decode(key) = 'geo'");
         }
-        return metadata.size() == fileCount && metadata.stream().allMatch(it -> isWkbGeometry(it[0], column));
+        if (metadata.size() != fileCount || !metadata.stream().allMatch(it -> isWkbGeometry(it[0], column))) {
+            return false;
+        }
+        // The type of a GEOMETRY column has the CRS, a BLOB does not, so checkSameColumns has not seen it
+        Set<String> crs = metadata.stream().map(it -> getCrs(it[0], column)).collect(Collectors.toSet());
+        if (crs.size() > 1) {
+            throw new IllegalArgumentException("The files of " + files + " differ in the CRS of " + column + ": " + crs);
+        }
+        return true;
+    }
+
+    /** "EPSG:3067" when the CRS has an id, otherwise the whole of it. GeoParquet: a missing one is CRS84, null is unknown. */
+    protected static String getCrs(String geo, String column) {
+        JsonNode crs = new JsonMapper().readTree(geo).path("columns").path(column).path("crs");
+        if (crs.isMissingNode()) {
+            return "OGC:CRS84";
+        }
+        JsonNode id = crs.path("id");
+        return id.isObject() ? id.path("authority").asString("") + ":" + id.path("code").asString("") : crs.toString();
     }
 
     protected static boolean isWkbGeometry(String geo, String column) {

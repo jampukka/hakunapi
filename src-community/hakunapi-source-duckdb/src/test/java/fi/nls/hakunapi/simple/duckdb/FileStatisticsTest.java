@@ -17,6 +17,7 @@ import fi.nls.hakunapi.core.OrderBy;
 import fi.nls.hakunapi.core.filter.Filter;
 import fi.nls.hakunapi.core.filter.FilterOp;
 import fi.nls.hakunapi.core.property.HakunaProperty;
+import fi.nls.hakunapi.core.property.HakunaPropertyHidden;
 import fi.nls.hakunapi.core.property.simple.HakunaPropertyLong;
 
 public class FileStatisticsTest {
@@ -68,6 +69,13 @@ public class FileStatisticsTest {
         List<OrderBy> byId = List.of(new OrderBy(ID, true));
         assertEquals(Filter.lessThanThanOrEqualTo(ID, "10"), statistics.getPageBound(ID, List.of(), byId, 10));
         assertNull(statistics.getPageBound(ID, List.of(), byId, 11));
+        // As in the order of a collection and the filter of its next page
+        HakunaProperty hidden = new HakunaPropertyHidden(ID);
+        assertEquals(Filter.lessThanThanOrEqualTo(ID, "10"), statistics.getPageBound(ID,
+                List.of(Filter.greaterThanOrEqualTo(hidden, "1")), List.of(new OrderBy(hidden, true)), 10));
+        // The same name, another column
+        HakunaProperty named = new HakunaPropertyLong("id", "t", "other", false, false, null);
+        assertNull(statistics.getPageBound(ID, List.of(), List.of(new OrderBy(named, true)), 1));
         assertNull(statistics.getPageBound(ID, List.of(Filter.equalTo(other, "1")), byId, 1));
         assertNull(statistics.getPageBound(ID, List.of(Filter.equalTo(ID, "1")), byId, 1));
         assertNull(statistics.getPageBound(ID, List.of(), List.of(new OrderBy(other, true)), 1));
