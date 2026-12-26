@@ -30,7 +30,8 @@ public class DispatcherContractTest {
     private static final String HTML = "text/html";
     private static final Pattern TIMESTAMP = Pattern.compile("\"timeStamp\":\"[^\"]*\"");
     // The container of JerseyTest tells -1 for what is longer than the buffer, a real one tells nothing
-    private static final Pattern NO_LENGTH = Pattern.compile("(?im)^content-length: -1\n");
+    // Vary has more here, see RequestHeadersTest
+    private static final Pattern DIFFERS = Pattern.compile("(?im)^(content-length: -1|vary: .*)\n");
 
     private DispatcherServlet servlet;
 
@@ -89,7 +90,7 @@ public class DispatcherContractTest {
         FakeHttpServletResponse response = new FakeHttpServletResponse();
         servlet.service(FakeHttpServletRequest.create(method, path, query, headers), response.proxy());
         response.complete();
-        assertEquals(name, NO_LENGTH.matcher(golden(name)).replaceAll(""), render(response));
+        assertEquals(name, DIFFERS.matcher(golden(name)).replaceAll(""), DIFFERS.matcher(render(response)).replaceAll(""));
     }
 
     private static String render(FakeHttpServletResponse response) {

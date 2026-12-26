@@ -26,9 +26,11 @@ class TestDispatcher {
         servlet = new DispatcherServlet(new DispatcherConfig((FeatureServiceConfig) sc.getAttribute("hakunaService")));
     }
 
+    /** @param path with the query string, if there is one */
     FakeHttpServletResponse get(String path, Map<String, List<String>> headers) throws Exception {
         FakeHttpServletResponse response = new FakeHttpServletResponse();
-        servlet.service(FakeHttpServletRequest.create("GET", path, null, headers), response.proxy());
+        String[] parts = path.split("\\?", 2);
+        servlet.service(FakeHttpServletRequest.create("GET", parts[0], parts.length == 1 ? null : parts[1], headers), response.proxy());
         response.complete();
         return response;
     }

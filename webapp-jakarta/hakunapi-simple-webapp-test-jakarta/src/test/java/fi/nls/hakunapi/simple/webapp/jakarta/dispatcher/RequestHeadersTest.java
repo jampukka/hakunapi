@@ -36,6 +36,22 @@ public class RequestHeadersTest {
         assertEquals(200, dispatcher.get(ITEMS, Map.of("If-None-Match", List.of(etag + ", abc"))).getStatus());
     }
 
+    @Test
+    public void testVaryHasEveryHeaderTheItemsDependOn() throws Exception {
+        List<String> all = List.of("Accept", "Accept-Language", "Accept-Encoding");
+        String etag = dispatcher.get(ITEMS, Map.of()).getHeaders().get("ETag").get(0);
+        for (String accept : new String[] { "application/geo+json", "text/html" }) {
+            for (String path : new String[] { ITEMS, ITEMS + "/1", "/collections/plain/items", ITEMS + "?limit=x" }) {
+                assertEquals(path, all, dispatcher.get(path, Map.of("Accept", List.of(accept))).getHeaders().get("Vary"));
+            }
+        }
+        FakeHttpServletResponse unchanged = dispatcher.get(ITEMS, Map.of("If-None-Match", List.of(etag)));
+        assertEquals(304, unchanged.getStatus());
+        assertEquals(all, unchanged.getHeaders().get("Vary"));
+        assertEquals(406, dispatcher.get(ITEMS, Map.of("Accept", List.of("image/png"))).getStatus());
+        assertEquals(all, dispatcher.get(ITEMS, Map.of("Accept", List.of("image/png"))).getHeaders().get("Vary"));
+    }
+
     private static String body(FakeHttpServletResponse response) {
         return new String(response.getBody(), StandardCharsets.UTF_8).replaceAll("\"timeStamp\":\"[^\"]*\"", "");
     }

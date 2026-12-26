@@ -92,6 +92,7 @@ public class ItemRoutes {
             if (status != 0) {
                 setHeaders(ex, request.getResponseHeaders());
                 ex.setHeader("ETag", etag);
+                ex.varyByEncoding();
                 ex.begin(status);
                 return;
             }
@@ -116,9 +117,6 @@ public class ItemRoutes {
         String contentType = setFormatHeaders(ex, request, request.getFormat().getResponseHeaders(request, new ArrayList<>(links)));
         if (tag != null) {
             ex.setHeader("ETag", "W/\"" + tag + '"');
-            if (!service.getLanguages().isEmpty()) {
-                ex.addHeader("Vary", "Accept-Language");
-            }
         }
         OutputStream out = ex.begin(200, contentType);
         if (cached != null) {
@@ -313,6 +311,10 @@ public class ItemRoutes {
             types.add(format.getMimeType());
         }
         String type = ex.selectVariant(types);
+        if (!service.getLanguages().isEmpty()) {
+            // Texts of a page, and links that carry the language along
+            ex.varyBy("Accept-Language");
+        }
         for (OutputFormat format : formats) {
             if (format.getMimeType().equals(type)) {
                 return format;

@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -29,6 +30,7 @@ public class Exchange {
 
     private static final String ACCEPT = "Accept";
     private static final String VARY = "Vary";
+    private static final String ACCEPT_ENCODING = "Accept-Encoding";
     private static final String CONTENT_ENCODING = "Content-Encoding";
     private static final String GZIP = "gzip";
 
@@ -51,8 +53,8 @@ public class Exchange {
     private final Map<String, List<String>> outerHeaders;
 
     private boolean filtered;
-    private boolean varyAccept;
-    private boolean varySet;
+    /** Request headers the response depends on, null for none */
+    private List<String> vary;
     private boolean lengthSet;
     private OutputStream body;
     private ResponseEncoder.Encoded encoded;
@@ -274,31 +276,58 @@ public class Exchange {
         return Negotiation.select(getAccept(), produces);
     }
 
-    /** As {@link #select}, for a resource that tells with Vary that the choice was made. A Vary of its own replaces that. */
+    /** As {@link #select}, for a resource that tells with Vary that the choice was made */
     public String selectVariant(List<String> produces) {
-        String type = select(produces);
-        varyAccept |= type != null;
-        return type;
+        varyBy(ACCEPT);
+        return select(produces);
     }
 
     // ---- response ----
 
     public void setHeader(String name, String value) {
-        varySet |= VARY.equalsIgnoreCase(name);
         response.setHeader(name, value);
     }
 
     public void addHeader(String name, String value) {
-        varySet |= VARY.equalsIgnoreCase(name);
         response.addHeader(name, value);
+    }
+
+    /** The response depends on this request header, also if it turns out to be an error or a 304: Vary has it, once */
+    public void varyBy(String header) {
+        if (filtered) {
+            addVary(header);
+            return;
+        }
+        if (vary == null) {
+            vary = new ArrayList<>(3);
+        }
+        vary.add(header);
+    }
+
+    /** As the entity would, for a response that has none (304) */
+    public void varyByEncoding() {
+        if (dispatcher.getEncoder() != null) {
+            varyBy(ACCEPT_ENCODING);
+        }
+    }
+
+    private void addVary(String header) {
+        for (String value : response.getHeaders(VARY)) {
+            for (String name : value.split(",")) {
+                if (header.equalsIgnoreCase(name.strip())) {
+                    return;
+                }
+            }
+        }
+        response.addHeader(VARY, header);
     }
 
     /** Tells the filters what is about to be written. Once, the methods below do it if it has not been done. */
     Object filter(Object entity) throws Exception {
         if (!filtered) {
             filtered = true;
-            if (varyAccept && !varySet) {
-                response.addHeader(VARY, ACCEPT);
+            if (vary != null) {
+                vary.forEach(this::addVary);
             }
             for (ExchangeFilter filter : dispatcher.getFilters()) {
                 entity = filter.response(this, entity);
@@ -363,7 +392,7 @@ public class Exchange {
             varyByEncoding();
         }
         boolean decompress = encoder != null && GZIP.equals(contentEncoding)
-                && !Negotiation.acceptsGzip(request.getHeaders("Accept-Encoding"));
+                && !Negotiation.acceptsGzip(request.getHeaders(ACCEPT_ENCODING));
         if (!decompress) {
             response.setHeader(CONTENT_ENCODING, contentEncoding);
             if (length >= 0) {
@@ -384,15 +413,6 @@ public class Exchange {
     public void setContentLength(int length) {
         response.setContentLength(length);
         lengthSet = true;
-    }
-
-    private void varyByEncoding() {
-        for (String value : response.getHeaders(VARY)) {
-            if (GzipEncoder.contains(value, "Accept-Encoding")) {
-                return;
-            }
-        }
-        response.addHeader(VARY, "Accept-Encoding");
     }
 
     // Images are compressed already (PNG, JPEG, WebP); SVG is text
@@ -443,7 +463,6 @@ public class Exchange {
         counter = null;
         lengthSet = false;
         filtered = false;
-        varySet = false;
     }
 
     /** Holds what is written until all of it is there to be decompressed */
