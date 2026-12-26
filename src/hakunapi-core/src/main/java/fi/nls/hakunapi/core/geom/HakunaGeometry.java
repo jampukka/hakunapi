@@ -41,6 +41,11 @@ public interface HakunaGeometry {
         return new HakunaGeometryEWKB(toEWKB()).boundedBy();
     }
 
+    /** A POINT EMPTY, which formats that have no such thing write as a missing geometry. WKB has it as NaN. */
+    public default boolean isEmptyPoint() {
+        return false;
+    }
+
     /** Fills {@code xyxy} (minX, minY, maxX, maxY) only if the bbox is already stored; false otherwise. */
     public default boolean readEnvelopeIfCheap(double[] xyxy) {
         return false;

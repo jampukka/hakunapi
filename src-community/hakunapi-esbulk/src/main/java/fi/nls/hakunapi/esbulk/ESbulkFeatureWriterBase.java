@@ -63,7 +63,7 @@ public abstract class ESbulkFeatureWriterBase implements FeatureWriter {
 
     @Override
     public void writeGeometry(String name, HakunaGeometry geometry) throws Exception {
-        if (geometry != null) {
+        if (geometry != null && !geometry.isEmptyPoint()) {
             cachedGeometryWriter.setJsonGenerator(w);
             geometry.write(cachedGeometryWriter);
         }

@@ -39,10 +39,11 @@ public class GeometryModeTest extends JerseyTest {
     @Test
     public void testBbox() {
         List<Map<String, Object>> features = JsonPath.read(get(items("bbox").queryParam("crs", EPSG + 3067)), "$.features");
-        assertEquals(4, features.size());
+        assertEquals(5, features.size());
         assertBbox(features.get(0), 300000, 6700000, 300600, 6700600);
         assertBbox(features.get(1), 400000, 6800000, 400000, 6800000);
         assertFalse(features.get(2).containsKey("bbox"));
+        assertFalse(features.get(4).containsKey("bbox"));
         assertBbox(features.get(3), 500000, 6900000, 500100, 6900200);
         for (Map<String, Object> feature : features) {
             assertTrue(feature.containsKey("geometry"));
@@ -107,6 +108,8 @@ public class GeometryModeTest extends JerseyTest {
             String response = get(items("full").queryParam("crs", EPSG + srid));
             assertEquals(List.of("MultiPolygon", "Point", "Polygon", "GeometryCollection"),
                     JsonPath.read(response, "$.features[*].geometry.type"));
+            // POINT EMPTY
+            assertNull(JsonPath.read(response, "$.features[4].geometry"));
             assertEquals(List.of("Point", "LineString"), JsonPath.read(response, "$.features[3].geometry.geometries[*].type"));
         }
         String response = get(items("full").queryParam("crs", EPSG + 3067));

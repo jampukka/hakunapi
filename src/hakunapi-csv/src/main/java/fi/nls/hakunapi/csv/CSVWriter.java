@@ -338,7 +338,13 @@ public class CSVWriter implements AutoCloseable, Flushable {
         @Override
         public void end() throws Exception {
             if (isPoint) {
-                endRing();
+                if (comma) {
+                    endRing();
+                } else {
+                    // The parenthesis init wrote, a buffer is not flushed after a write
+                    pos--;
+                    writeASCII(EMPTY);
+                }
                 isPoint = false;
             }
             if (coordinates) {

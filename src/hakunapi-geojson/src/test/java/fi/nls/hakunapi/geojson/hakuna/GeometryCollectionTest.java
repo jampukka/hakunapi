@@ -8,10 +8,13 @@ import java.nio.charset.StandardCharsets;
 
 import org.junit.Test;
 import org.locationtech.jts.geom.Geometry;
+import org.locationtech.jts.io.WKBWriter;
 import org.locationtech.jts.io.WKTReader;
 
 import fi.nls.hakunapi.core.FeatureCollectionWriter;
 import fi.nls.hakunapi.core.SRIDCode;
+import fi.nls.hakunapi.core.geom.HakunaGeometry;
+import fi.nls.hakunapi.core.geom.HakunaGeometryEWKB;
 import fi.nls.hakunapi.core.geom.HakunaGeometryJTS;
 
 public class GeometryCollectionTest {
@@ -39,6 +42,28 @@ public class GeometryCollectionTest {
         assertEquals("]]]}" + "]}".repeat(8), json.substring(json.indexOf("[0,0]]]]") + 5, json.indexOf(",'properties'")));
         String tooDeep = "GEOMETRYCOLLECTION (" + wkt + ")";
         assertThrows(IllegalArgumentException.class, () -> write(tooDeep));
+    }
+
+    /** Has no geometry, both from WKB, where it is NaN, and from JTS */
+    @Test
+    public void testEmptyPoint() throws Exception {
+        for (HakunaGeometry empty : new HakunaGeometry[] {
+                new HakunaGeometryJTS(new WKTReader().read("POINT EMPTY")),
+                new HakunaGeometryEWKB(new WKBWriter().write(new WKTReader().read("POINT EMPTY"))) }) {
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            try (FeatureCollectionWriter writer = OutputFormatGeoJSON.INSTANCE.getFeatureCollectionWriter()) {
+                writer.init(baos, SRIDCode.CRS84);
+                writer.startFeatureCollection(null, null);
+                writer.startFeature(1);
+                writer.writeGeometry("geom", empty);
+                writer.writeProperty("other", empty);
+                writer.endFeature();
+                writer.endFeatureCollection();
+                writer.end(false, null, 1);
+            }
+            assertEquals("{'type':'FeatureCollection','features':[{'type':'Feature','id':1,'geometry':null,'properties':{'other':null}}],'numberReturned':1}",
+                    baos.toString(StandardCharsets.UTF_8).replace('"', '\''));
+        }
     }
 
     private static String write(String wkt) throws Exception {

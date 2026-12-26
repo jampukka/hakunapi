@@ -84,7 +84,10 @@ public final class NavigableEWKB implements NavigableHakunaGeometry {
             for (int r = 0; r < ringsInPart; r++) {
                 int count = (childType == 1) ? 1 : b.getInt();
                 ro[nRings] = b.position();
-                rc[nRings] = count;
+                // An empty point is NaN
+                boolean empty = childType == 1
+                        && (Double.isNaN(b.getDouble(b.position())) || Double.isNaN(b.getDouble(b.position() + Double.BYTES)));
+                rc[nRings] = empty ? 0 : count;
                 nRings++;
                 b.position(b.position() + count * strideBytes);
             }

@@ -45,6 +45,7 @@ public class CSVWriterTest {
                 "GEOMETRYCOLLECTION (POINT (1 2), GEOMETRYCOLLECTION (LINESTRING (3 4, 5 6), GEOMETRYCOLLECTION EMPTY), POLYGON ((0 0, 1 0, 1 1, 0 0)))",
                 "GEOMETRYCOLLECTION EMPTY",
                 "GEOMETRYCOLLECTION Z (POINT Z (1 2 3), POINT Z (4 5 6))",
+                "POINT EMPTY",
                 "POINT (1 2)",
         };
         String expected = "g\n"
@@ -56,6 +57,7 @@ public class CSVWriterTest {
                 + "'GEOMETRYCOLLECTION(POINT(1 2),GEOMETRYCOLLECTION(LINESTRING(3 4,5 6),GEOMETRYCOLLECTION EMPTY),POLYGON((0 0,1 0,1 1,0 0)))'\n"
                 + "'GEOMETRYCOLLECTION EMPTY'\n"
                 + "'GEOMETRYCOLLECTION Z(POINT Z(1 2 3),POINT Z(4 5 6))'\n"
+                + "'POINT EMPTY'\n"
                 + "'POINT(1 2)'\n";
         expected = expected.replace('\'', '"');
 

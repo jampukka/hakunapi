@@ -209,6 +209,11 @@ public class HakunaGeometryJTS implements NavigableHakunaGeometry {
     }
 
     @Override
+    public boolean isEmptyPoint() {
+        return geom instanceof Point && geom.isEmpty();
+    }
+
+    @Override
     public int getSrid() {
         return geom.getSRID();
     }

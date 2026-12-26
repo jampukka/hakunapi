@@ -389,7 +389,7 @@ abstract class LohkoWriter implements FeatureWriter {
 
     @Override
     public void writeProperty(String name, HakunaGeometry geometry) throws Exception {
-        if (geometry == null) {
+        if (geometry == null || geometry.isEmptyPoint()) {
             writeNullProperty(name);
             return;
         }

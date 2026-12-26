@@ -117,6 +117,9 @@ public abstract class SmileFeatureWriterBase implements FeatureWriter {
     public void writeGeometry(String name, HakunaGeometry geometry) throws Exception {
         if (propertiesOpen) {
             cachedGeometry = geometry;
+        } else if (geometry == null || geometry.isEmptyPoint()) {
+            w.writeName(GeoJSONStrings.GEOMETRY);
+            w.writeNull();
         } else {
             geometry.write(mainGeometryWriter);
         }
@@ -124,7 +127,7 @@ public abstract class SmileFeatureWriterBase implements FeatureWriter {
 
     @Override
     public void writeProperty(String name, HakunaGeometry geometry) throws Exception {
-        if (geometry != null) {
+        if (geometry != null && !geometry.isEmptyPoint()) {
             openProperties();
             GeometryWriter writer = propertyGeometryWriterCache
                     .computeIfAbsent(name, k -> new SmileGeometryWriter(w, new SerializedString(k)));

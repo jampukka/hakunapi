@@ -10,7 +10,6 @@ import org.locationtech.jts.io.WKBReader;
 import fi.nls.hakunapi.core.GeometryWriter;
 import fi.nls.hakunapi.core.geom.HakunaGeometry;
 import fi.nls.hakunapi.core.geom.HakunaGeometryEWKB;
-import fi.nls.hakunapi.core.geom.HakunaGeometryJTS;
 import fi.nls.hakunapi.core.geom.HakunaGeometryType;
 import fi.nls.hakunapi.simple.duckdb.capi.DuckDBVectors;
 
@@ -66,12 +65,19 @@ public class HakunaGeometryDuckDB implements HakunaGeometry {
     public void write(GeometryWriter writer) throws Exception {
         pos = dataStart;
         littleEndian = DuckDBVectors.ALL.get(ValueLayout.JAVA_BYTE, address) != 0;
+        write(writer, type);
+    }
+
+    /** The geometry whose body is at the cursor */
+    private void write(GeometryWriter writer, int type) throws Exception {
         final int srid = getSrid();
         final int n;
         switch (type) {
         case 1:
             writer.init(HakunaGeometryType.POINT, srid, dimension);
-            writePoint(writer);
+            if (!skipEmptyPoint()) {
+                writePoint(writer);
+            }
             writer.end();
             return;
         case 2:
@@ -90,7 +96,9 @@ public class HakunaGeometryDuckDB implements HakunaGeometry {
             n = readInt();
             for (int i = 0; i < n; i++) {
                 readHeader();
-                writePoint(writer);
+                if (!skipEmptyPoint()) {
+                    writePoint(writer);
+                }
             }
             writer.endRing();
             writer.end();
@@ -118,12 +126,37 @@ public class HakunaGeometryDuckDB implements HakunaGeometry {
             writer.end();
             return;
         case 7:
-            // Rare enough to go through JTS, as it does when it is reprojected
-            new HakunaGeometryJTS(toJTSGeometry()).write(writer);
+            writer.init(HakunaGeometryType.GEOMETRYCOLLECTION, srid, dimension);
+            n = readInt();
+            for (int i = 0; i < n; i++) {
+                int memberType = HakunaGeometryEWKB.getBasicType(readHeader());
+                if (memberType != 1 || !skipEmptyPoint()) {
+                    write(writer, memberType);
+                }
+            }
+            writer.end();
             return;
         default:
             throw new IllegalArgumentException("Unsupported WKB geometry type " + type);
         }
+    }
+
+    /** Leaves the cursor where it is when the point is not empty */
+    private boolean skipEmptyPoint() {
+        final long start = pos;
+        boolean empty = Double.isNaN(readDouble()) || Double.isNaN(readDouble());
+        pos = empty ? start + dimension * Double.BYTES : start;
+        return empty;
+    }
+
+    @Override
+    public boolean isEmptyPoint() {
+        if (type != 1) {
+            return false;
+        }
+        pos = dataStart;
+        littleEndian = DuckDBVectors.ALL.get(ValueLayout.JAVA_BYTE, address) != 0;
+        return skipEmptyPoint();
     }
 
     private void writePoint(GeometryWriter writer) throws Exception {
@@ -184,18 +217,23 @@ public class HakunaGeometryDuckDB implements HakunaGeometry {
      * open rings.
      */
     public boolean isTransformableInPlace() {
-        if (dimension != 2 || type < 1 || type > 6) {
+        if (dimension != 2 || type < 1 || type > 7) {
             return false;
         }
         pos = dataStart;
         littleEndian = DuckDBVectors.ALL.get(ValueLayout.JAVA_BYTE, address) != 0;
+        return isTransformableInPlace(type);
+    }
+
+    /** Skips the geometry whose body is at the cursor */
+    private boolean isTransformableInPlace(int type) {
         if (type <= 3) {
             return isPlain(type);
         }
         final int n = readInt();
         for (int i = 0; i < n; i++) {
-            readHeader();
-            if (!isPlain(type - 3)) {
+            int memberType = HakunaGeometryEWKB.getBasicType(readHeader());
+            if (type == 7 ? !isTransformableInPlace(memberType) : !isPlain(type - 3)) {
                 return false;
             }
         }

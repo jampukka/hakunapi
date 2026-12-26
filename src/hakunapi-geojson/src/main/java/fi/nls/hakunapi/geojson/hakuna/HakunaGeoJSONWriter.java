@@ -189,7 +189,7 @@ public abstract class HakunaGeoJSONWriter implements FeatureWriter {
             geometryCached = true;
             cachedGeometry = geometry;
         } else {
-            if (geometry == null) {
+            if (geometry == null || geometry.isEmptyPoint()) {
                 json.writeFieldName(GEOMETRY);
                 json.writeNull();
             } else {
@@ -224,6 +224,10 @@ public abstract class HakunaGeoJSONWriter implements FeatureWriter {
 
     @Override
     public void writeProperty(String name, HakunaGeometry geometry) throws Exception {
+        if (geometry.isEmptyPoint()) {
+            writeNullProperty(name);
+            return;
+        }
         openProperties();
         geometry.write(propertyGeometryJson.computeIfAbsent(name, __ -> createGeometryWriter(name, srid)));
     }

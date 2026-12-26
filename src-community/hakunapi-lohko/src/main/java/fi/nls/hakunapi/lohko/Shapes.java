@@ -142,7 +142,7 @@ final class Shapes implements GeometryWriter {
         if (type == HakunaGeometryType.GEOMETRYCOLLECTION) {
             depth--;
         } else if (type == HakunaGeometryType.POINT && !pointWritten) {
-            numbers[typeAt] = 0; // POINT EMPTY
+            numbers[typeAt] = 0; // POINT EMPTY, the writers of geometries leave it out of a collection
         }
         pointWritten = false;
         if (depth > 0) {

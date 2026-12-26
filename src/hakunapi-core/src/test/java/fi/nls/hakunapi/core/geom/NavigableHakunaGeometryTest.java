@@ -50,6 +50,7 @@ public class NavigableHakunaGeometryTest {
 
     @Test public void point() throws Exception {
         crossCheck("POINT(30 10)");
+        crossCheck("POINT EMPTY");
     }
 
     @Test public void lineString() throws Exception {
