@@ -3,6 +3,7 @@ package fi.nls.hakunapi.simple.duckdb;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
@@ -151,6 +152,7 @@ public class DuckDBRemoteReadTest {
 
     @Test
     public void testManyMatches() throws Exception {
+        assumeColumnGap();
         // Each row group has a match, so no reason to go through them twice
         Fetched many = fetch("mixed", List.of("kind=n1"), 0, 1000);
         assertEquals(1001, many.rows.size());
@@ -174,9 +176,17 @@ public class DuckDBRemoteReadTest {
     /** "code" is between the two columns that are read: it is fetched along, or left out with a request more */
     @Test
     public void testColumnGap() throws Exception {
+        assumeColumnGap();
         int joined = requestsOfIdAndGeometry(null);
         int apart = requestsOfIdAndGeometry("0");
         assertTrue(joined + " and " + apart, joined <= GROUPS + 1 && apart >= 2 * GROUPS);
+    }
+
+    /** DuckDB 1.x fetches each column with a request of its own */
+    private static void assumeColumnGap() throws Exception {
+        try (DuckDBDatabase db = new DuckDBDatabase(lib, Map.of()); DuckDBConnection c = db.connect()) {
+            assumeFalse(c.queryStrings("SELECT name FROM duckdb_settings() WHERE name = 'parquet_prefetch_column_gap'").isEmpty());
+        }
     }
 
     private static int requestsOfIdAndGeometry(String gap) throws Exception {
