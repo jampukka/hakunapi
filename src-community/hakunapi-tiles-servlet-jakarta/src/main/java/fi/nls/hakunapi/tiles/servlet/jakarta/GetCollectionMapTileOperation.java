@@ -1,22 +1,17 @@
 package fi.nls.hakunapi.tiles.servlet.jakarta;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.core.Context;
-import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Request;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.Response.Status;
 import jakarta.ws.rs.core.UriInfo;
 
 import fi.nls.hakunapi.core.FeatureServiceConfig;
@@ -24,15 +19,16 @@ import fi.nls.hakunapi.core.extension.ApiExtension;
 import fi.nls.hakunapi.core.operation.DynamicPathOperation;
 import fi.nls.hakunapi.core.operation.DynamicResponseOperation;
 import fi.nls.hakunapi.core.param.APIParam;
-import fi.nls.hakunapi.simple.servlet.jakarta.ResponseUtil;
-import fi.nls.hakunapi.tiles.MapTileLayer;
-import fi.nls.hakunapi.tiles.Tile;
+import fi.nls.hakunapi.tiles.AcceleratedTilesets;
 import fi.nls.hakunapi.tiles.TilesServiceConfig;
 
 @Path("/collections/{collectionId}/map/tiles")
 public class GetCollectionMapTileOperation implements DynamicPathOperation, DynamicResponseOperation {
 
     static final String PNG = "image/png";
+
+    @Inject
+    private FeatureServiceConfig service;
 
     @Inject
     private TilesServiceConfig tiles;
@@ -70,41 +66,7 @@ public class GetCollectionMapTileOperation implements DynamicPathOperation, Dyna
             @PathParam("tileCol") long tileCol,
             @Context UriInfo uriInfo,
             @Context Request request) {
-        MapTileLayer layer = tiles.getMapLayer(collectionId).orElse(null);
-        if (layer == null) {
-            return ResponseUtil.exception(Status.NOT_FOUND, "Collection has no map tiles");
-        }
-        if (!layer.supportsTileMatrixSet(tileMatrixSetId)) {
-            return ResponseUtil.exception(Status.NOT_FOUND, "Unsupported tileMatrixSetId");
-        }
-        String mediaType = layer.getMediaTypes().isEmpty() ? PNG : layer.getMediaTypes().get(0);
-        try {
-            Map<String, String> requestParams = whitelistedParams(layer, uriInfo);
-            Tile tile = layer.getSource()
-                    .getTile(layer, tileMatrixSetId, tileMatrix, tileRow, tileCol, mediaType, requestParams)
-                    .orElse(null);
-            if (tile == null) {
-                return ResponseUtil.exception(Status.NOT_FOUND, "Tile not found");
-            }
-            return TileResponse.ok(tile, mediaType, tiles.getCacheControl(collectionId), request);
-        } catch (Exception e) {
-            return TileResponse.error(e);
-        }
-    }
-
-    private static Map<String, String> whitelistedParams(MapTileLayer layer, UriInfo uriInfo) {
-        Set<String> allowed = layer.getSource().getPassthroughParams(layer);
-        if (allowed.isEmpty()) {
-            return Map.of();
-        }
-        MultivaluedMap<String, String> query = uriInfo.getQueryParameters();
-        Map<String, String> out = new LinkedHashMap<>();
-        for (String name : allowed) {
-            String value = query.getFirst(name);
-            if (value != null) {
-                out.put(name, value);
-            }
-        }
-        return out;
+        return TileResponse.toResponse(new TileService(service, tiles, AcceleratedTilesets.NONE)
+                .getMapTile(collectionId, tileMatrixSetId, tileMatrix, tileRow, tileCol, uriInfo.getQueryParameters()::getFirst), request);
     }
 }

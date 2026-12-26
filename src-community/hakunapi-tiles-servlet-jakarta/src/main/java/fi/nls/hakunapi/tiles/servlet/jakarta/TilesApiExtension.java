@@ -5,9 +5,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import fi.nls.hakunapi.core.FeatureType;
 import fi.nls.hakunapi.core.ConformanceClass;
+import fi.nls.hakunapi.core.FeatureServiceConfig;
+import fi.nls.hakunapi.core.FeatureType;
 import fi.nls.hakunapi.core.extension.ApiExtension;
+import fi.nls.hakunapi.core.operation.ApiOperation;
+import fi.nls.hakunapi.core.operation.ApiPath;
 import fi.nls.hakunapi.core.operation.OperationImpl;
 import fi.nls.hakunapi.core.schemas.CollectionInfo;
 import fi.nls.hakunapi.core.schemas.Crs;
@@ -15,19 +18,26 @@ import fi.nls.hakunapi.core.schemas.Extent;
 import fi.nls.hakunapi.core.schemas.Link;
 import fi.nls.hakunapi.core.schemas.SpatialExtent;
 import fi.nls.hakunapi.core.util.U;
+import fi.nls.hakunapi.dispatcher.jakarta.Dispatcher;
+import fi.nls.hakunapi.dispatcher.jakarta.Route;
+import fi.nls.hakunapi.dispatcher.jakarta.RouteProvider;
+import fi.nls.hakunapi.tiles.AcceleratedTilesets;
 import fi.nls.hakunapi.tiles.MapTileLayer;
 import fi.nls.hakunapi.tiles.TilesLinkRel;
 import fi.nls.hakunapi.tiles.TilesServiceConfig;
-import fi.nls.hakunapi.tiles.AcceleratedTilesets;
 import fi.nls.hakunapi.tiles.VectorTileLayer;
+import fi.nls.hakunapi.tiles.schemas.TileMatrixSets;
+import fi.nls.hakunapi.tiles.schemas.TileSetsList;
 
 /** Adds the OGC API - Tiles links, conformance classes and map tile collections to the Features service. */
-public class TilesApiExtension implements ApiExtension {
+public class TilesApiExtension implements ApiExtension, RouteProvider {
     public static final String VECTOR_TILES = "tiles";
 
     public static final String MAP_TILES = "map/tiles";
 
     private static final String JSON = "application/json";
+
+    private static final String TILE_PATH = "{tileMatrixSetId}/{tileMatrix}/{tileRow}/{tileCol}";
 
     private static final String MVT = "mvt";
 
@@ -112,6 +122,58 @@ public class TilesApiExtension implements ApiExtension {
     }
 
     @Override
+    public List<Route> getRoutes(Dispatcher dispatcher) {
+        TileRoutes tileRoutes = new TileRoutes(dispatcher,
+                new TileService(dispatcher.getService(), tiles, accelerated),
+                new TilesetService(dispatcher.getService(), tiles));
+        List<Route> routes = new ArrayList<>(tileRoutes.getTileMatrixSetRoutes());
+        if (tiles.hasVectorLayers()) {
+            routes.addAll(tileRoutes.getDatasetRoutes());
+        }
+        if (hasCollectionVectorTilesets()) {
+            routes.addAll(tileRoutes.getCollectionRoutes());
+        }
+        if (tiles.hasMapLayers()) {
+            routes.addAll(tileRoutes.getMapRoutes());
+        }
+        return routes;
+    }
+
+    @Override
+    public List<ApiPath> getApiPaths(FeatureServiceConfig service) {
+        List<ApiPath> paths = new ArrayList<>();
+        paths.add(new ApiPath("/tileMatrixSets", new GetTileMatrixSetsOperation(), Map.of(JSON, TileMatrixSets.class), List.of()));
+        if (tiles.hasVectorLayers()) {
+            paths.add(new ApiPath("/tiles", new GetDatasetTilesetsListOperation(), Map.of(JSON, TileSetsList.class), List.of()));
+            paths.add(new ApiPath("/tiles/" + TILE_PATH, new GetDatasetTileOperation(collectionsParam),
+                    Map.of(TileService.VECTOR_TILE, byte[].class), DatasetTileParam.ALL));
+        }
+        if (hasCollectionVectorTilesets()) {
+            addCollectionPaths(paths, service, VECTOR_TILES, new GetTilesetsListOperation(), new GetTileOperation(), TileService.VECTOR_TILE);
+        }
+        if (tiles.hasMapLayers()) {
+            addCollectionPaths(paths, service, MAP_TILES, new GetMapTilesetsListOperation(), new GetMapTileOperation(), TileService.PNG);
+        }
+        return paths;
+    }
+
+    private static void addCollectionPaths(List<ApiPath> paths, FeatureServiceConfig service, String resource,
+            ApiOperation tilesets, ApiOperation tile, String mediaType) {
+        List<String> tilesPaths = new ArrayList<>();
+        for (ApiExtension extension : service.getApiExtensions()) {
+            for (String id : extension.getCollectionIds(resource)) {
+                tilesPaths.add("/collections/" + id + "/" + resource);
+            }
+        }
+        for (String path : tilesPaths) {
+            paths.add(new ApiPath(path, tilesets, Map.of(JSON, TileSetsList.class), null));
+        }
+        for (String path : tilesPaths) {
+            paths.add(new ApiPath(path + "/" + TILE_PATH, tile, Map.of(mediaType, byte[].class), null));
+        }
+    }
+
+    @Override
     public Map<Class<?>, Object> getInjectables() {
         return Map.of(TilesServiceConfig.class, tiles,
                 AcceleratedTilesets.class, accelerated);
@@ -183,7 +245,7 @@ public class TilesApiExtension implements ApiExtension {
         if (!servesMvt()) {
             return Map.of();
         }
-        return Map.of(MVT, List.of(GetCollectionTileOperation.VECTOR_TILE));
+        return Map.of(MVT, List.of(TileService.VECTOR_TILE));
     }
 
     @Override
@@ -212,7 +274,7 @@ public class TilesApiExtension implements ApiExtension {
     /** Whether some vector layer serves MVT, which adds the MVT conformance class and f=mvt. */
     protected boolean servesMvt() {
         for (VectorTileLayer layer : tiles.getVectorLayers()) {
-            if (layer.getMediaTypes().contains(GetCollectionTileOperation.VECTOR_TILE)) {
+            if (layer.getMediaTypes().contains(TileService.VECTOR_TILE)) {
                 return true;
             }
         }

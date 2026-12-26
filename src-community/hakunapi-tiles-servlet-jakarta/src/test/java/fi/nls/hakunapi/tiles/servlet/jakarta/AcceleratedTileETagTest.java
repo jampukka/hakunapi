@@ -41,8 +41,6 @@ public class AcceleratedTileETagTest {
                 return null;
             }
         };
-        return new GetDatasetTileImpl()
-                .range(new AcceleratedTilesets.Entry(locator, "/_tiles", file), "0", 0, 0, "max-age=3600", null)
-                .getHeaderString("ETag");
+        return TileService.range(new AcceleratedTilesets.Entry(locator, "/_tiles", file), "0", 0, 0, "max-age=3600").etag;
     }
 }
