@@ -50,6 +50,7 @@ public class NavigableHakunaGeometryTest {
 
     @Test public void point() throws Exception {
         crossCheck("POINT(30 10)");
+        crossCheck("POINT EMPTY");
     }
 
     @Test public void lineString() throws Exception {
@@ -103,6 +104,9 @@ public class NavigableHakunaGeometryTest {
         CountingGeometryWriter w = new CountingGeometryWriter();
         g.write(w);
         assertEquals(5, w.coordinates);
+        g.write(w);
+        assertEquals(10, w.coordinates);
+        assertEquals(new org.locationtech.jts.geom.Envelope(0, 10, 0, 10), g.boundedBy());
     }
 
     private static byte[] bigEndianMultiPolygonWithLittleEndianPart() {

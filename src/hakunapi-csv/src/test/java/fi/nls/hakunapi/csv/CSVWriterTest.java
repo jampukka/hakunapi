@@ -42,13 +42,23 @@ public class CSVWriterTest {
                 "POLYGON Z ((0 0 1, 10 0 1, 10 10 1, 0 0 1), (1 1 2, 2 1 2, 2 2 2, 1 1 2), (3 3 3, 4 3 3, 4 4 3, 3 3 3))",
                 "MULTILINESTRING ((1 2, 3 4), (5 6, 7 8))",
                 "MULTIPOLYGON (((0 0, 10 0, 10 10, 0 0), (1 1, 2 1, 2 2, 1 1)), ((20 20, 30 20, 30 30, 20 20)))",
+                "GEOMETRYCOLLECTION (POINT (1 2), GEOMETRYCOLLECTION (LINESTRING (3 4, 5 6), GEOMETRYCOLLECTION EMPTY), POLYGON ((0 0, 1 0, 1 1, 0 0)))",
+                "GEOMETRYCOLLECTION EMPTY",
+                "GEOMETRYCOLLECTION Z (POINT Z (1 2 3), POINT Z (4 5 6))",
+                "POINT EMPTY",
+                "POINT (1 2)",
         };
         String expected = "g\n"
                 + "'POINT(1 2)'\n"
                 + "'POLYGON((0 0,10 0,10 10,0 0),(1 1,2 1,2 2,1 1))'\n"
                 + "'POLYGON Z((0 0 1,10 0 1,10 10 1,0 0 1),(1 1 2,2 1 2,2 2 2,1 1 2),(3 3 3,4 3 3,4 4 3,3 3 3))'\n"
                 + "'MULTILINESTRING((1 2,3 4),(5 6,7 8))'\n"
-                + "'MULTIPOLYGON(((0 0,10 0,10 10,0 0),(1 1,2 1,2 2,1 1)),((20 20,30 20,30 30,20 20)))'\n";
+                + "'MULTIPOLYGON(((0 0,10 0,10 10,0 0),(1 1,2 1,2 2,1 1)),((20 20,30 20,30 30,20 20)))'\n"
+                + "'GEOMETRYCOLLECTION(POINT(1 2),GEOMETRYCOLLECTION(LINESTRING(3 4,5 6),GEOMETRYCOLLECTION EMPTY),POLYGON((0 0,1 0,1 1,0 0)))'\n"
+                + "'GEOMETRYCOLLECTION EMPTY'\n"
+                + "'GEOMETRYCOLLECTION Z(POINT Z(1 2 3),POINT Z(4 5 6))'\n"
+                + "'POINT EMPTY'\n"
+                + "'POINT(1 2)'\n";
         expected = expected.replace('\'', '"');
 
         WKTReader r = new WKTReader();

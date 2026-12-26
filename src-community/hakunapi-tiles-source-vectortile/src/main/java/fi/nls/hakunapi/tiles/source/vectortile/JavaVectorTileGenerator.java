@@ -16,6 +16,7 @@ import fi.nls.hakunapi.core.FeatureType;
 import fi.nls.hakunapi.core.ValueProvider;
 import fi.nls.hakunapi.core.geom.Bbox;
 import fi.nls.hakunapi.core.geom.HakunaGeometry;
+import fi.nls.hakunapi.core.geom.HakunaGeometryType;
 import fi.nls.hakunapi.core.filter.Filter;
 import fi.nls.hakunapi.core.projection.ProjectionHelper;
 import fi.nls.hakunapi.core.projection.ProjectionTransformer;
@@ -312,10 +313,25 @@ public class JavaVectorTileGenerator implements VectorTileGenerator {
                  || envelope[3] < clipBoxes[clipOff + 1] || envelope[1] > clipBoxes[clipOff + 3])) {
             return;
         }
-        if (!writers.write(geom) || writers.encoder().length() == 0) {
-            return;
+        if (writers.write(geom)) {
+            if (writers.encoder().length() > 0) {
+                addFeature(vp, props, idIdx, idType, keyIdxByProp, writers, layer);
+            }
+        } else if (geom.getWKBType() == HakunaGeometryType.GEOMETRYCOLLECTION.wkbType) {
+            // A feature for each kind of members, with the same id and attributes
+            writers.writeCollection(geom.toNavigable());
+            for (int mvtType = MvtLayerEncoder.GEOM_POINT; mvtType <= MvtLayerEncoder.GEOM_POLYGON; mvtType++) {
+                writers.select(mvtType);
+                if (writers.encoder().length() > 0) {
+                    addFeature(vp, props, idIdx, idType, keyIdxByProp, writers, layer);
+                }
+            }
         }
+    }
 
+    private static void addFeature(ValueProvider vp, List<HakunaProperty> props,
+            int idIdx, HakunaPropertyType idType, int[] keyIdxByProp,
+            MvtGeometryWriters writers, MvtLayerEncoder layer) {
         long id = (idType != null && idIdx >= 0 && !vp.isNull(idIdx))
                 ? idOf(vp, idIdx, idType) : 0;
 

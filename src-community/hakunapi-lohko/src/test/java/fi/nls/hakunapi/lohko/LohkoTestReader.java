@@ -120,6 +120,17 @@ final class LohkoTestReader {
         if (type == 0) {
             return null;
         }
+        if (type == 7) {
+            List<Object> geometries = new ArrayList<>();
+            int n = (int) varint(s);
+            for (int i = 0; i < n; i++) {
+                geometries.add(shape(s, ordinates));
+            }
+            Map<String, Object> g = new LinkedHashMap<>();
+            g.put("type", "GeometryCollection");
+            g.put("geometries", geometries);
+            return g;
+        }
         String name = List.of("Point", "LineString", "Polygon", "MultiPoint", "MultiLineString", "MultiPolygon").get(type - 1);
         int levels = List.of(0, 1, 2, 1, 2, 3).get(type - 1);
         Map<String, Object> g = new LinkedHashMap<>();

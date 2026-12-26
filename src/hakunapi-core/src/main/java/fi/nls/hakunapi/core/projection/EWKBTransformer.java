@@ -3,6 +3,7 @@ package fi.nls.hakunapi.core.projection;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
+import fi.nls.hakunapi.core.geom.HakunaGeometryEWKB;
 import fi.nls.hakunapi.core.geom.WKBBacked;
 
 public class EWKBTransformer {
@@ -51,7 +52,7 @@ public class EWKBTransformer {
         int numPoints, numRings, numGeoms;
         switch (type) {
         case 1:
-            reprojectRing(t, bb, 1);
+            reprojectPoint(t, bb);
             break;
         case 2:
             numPoints = bb.getInt();
@@ -69,7 +70,7 @@ public class EWKBTransformer {
             for (int i = 0; i < numGeoms; i++) {
                 bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
                 bb.getInt(); // skip type Point
-                reprojectRing(t, bb, 1);
+                reprojectPoint(t, bb);
             }
             break;
         case 5:
@@ -93,6 +94,25 @@ public class EWKBTransformer {
                 }
             }
             break;
+        case 7:
+            numGeoms = bb.getInt();
+            for (int i = 0; i < numGeoms; i++) {
+                bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
+                reprojectEWKBGeometry2d(bb, HakunaGeometryEWKB.getBasicType(bb.getInt()));
+            }
+            break;
+        default:
+            throw new IllegalArgumentException("Unsupported WKB geometry type " + type);
+        }
+    }
+
+    private void reprojectPoint(ProjectionTransformer t, ByteBuffer bb) throws Exception {
+        final int pos = bb.position();
+        if (Double.isNaN(bb.getDouble(pos)) || Double.isNaN(bb.getDouble(pos + Double.BYTES))) {
+            // An empty point stays as it is
+            bb.position(pos + 2 * Double.BYTES);
+        } else {
+            reprojectRing(t, bb, 1);
         }
     }
 

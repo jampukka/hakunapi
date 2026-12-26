@@ -122,7 +122,7 @@ public abstract class HTMLFeatureWriterBase implements FeatureWriter {
 
     @Override
     public void writeGeometry(String name, HakunaGeometry geometry) throws Exception {
-        if(geometry==null) {
+        if (geometry == null || geometry.isEmptyPoint()) {
             feature.setGeometry(null);
         } else {
             geojsonBuffer.reset();

@@ -31,10 +31,14 @@ public class HakunaGeometryDuckDBTest {
 
     @Test
     public void testWritesAsEWKBDoes() throws Exception {
-        Geometry g = new WKTReader().read(MULTIPOLYGON);
-        for (int byteOrder : new int[] { ByteOrderValues.LITTLE_ENDIAN, ByteOrderValues.BIG_ENDIAN }) {
-            byte[] wkb = new WKBWriter(2, byteOrder).write(g);
-            assertEquals(log(new HakunaGeometryEWKB(wkb)::write), log(view(wkb)::write));
+        for (String wkt : new String[] { MULTIPOLYGON, "GEOMETRYCOLLECTION (POINT (1 2), POINT EMPTY, " + MULTIPOLYGON + ")", "POINT EMPTY",
+                "MULTIPOINT ((1 2), EMPTY)" }) {
+            Geometry g = new WKTReader().read(wkt);
+            for (int byteOrder : new int[] { ByteOrderValues.LITTLE_ENDIAN, ByteOrderValues.BIG_ENDIAN }) {
+                byte[] wkb = new WKBWriter(2, byteOrder).write(g);
+                assertEquals(log(new HakunaGeometryEWKB(wkb)::write), log(view(wkb)::write));
+                assertEquals(wkt.equals("POINT EMPTY"), view(wkb).isEmptyPoint());
+            }
         }
     }
 
@@ -86,10 +90,11 @@ public class HakunaGeometryDuckDBTest {
     public void testTransformInPlace() throws Exception {
         String[] inPlace = { "POINT (1 2)", "LINESTRING (1 2, 3 4, 5 6)", MULTIPOLYGON,
                 "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0), (2 2, 2 3, 3 3, 2 2))", "MULTIPOINT ((1 2), (3 4))",
-                "MULTILINESTRING ((1 2, 3 4), (5 6, 7 8, 9 10))" };
+                "MULTILINESTRING ((1 2, 3 4), (5 6, 7 8, 9 10))",
+                "GEOMETRYCOLLECTION (POINT (1 2), GEOMETRYCOLLECTION (" + MULTIPOLYGON + "), LINESTRING (1 2, 3 4))" };
         String[] viaJTS = { "POINT EMPTY", "LINESTRING EMPTY", "POLYGON EMPTY", "MULTIPOINT EMPTY",
                 "MULTILINESTRING EMPTY", "MULTIPOLYGON EMPTY", "MULTIPOLYGON (EMPTY, ((0 0, 1 0, 1 1, 0 0)))",
-                "GEOMETRYCOLLECTION (POINT (1 2))" };
+                "GEOMETRYCOLLECTION EMPTY", "GEOMETRYCOLLECTION (POINT (1 2), POINT EMPTY)" };
         for (int byteOrder : new int[] { ByteOrderValues.LITTLE_ENDIAN, ByteOrderValues.BIG_ENDIAN }) {
             for (String wkt : inPlace) {
                 Geometry g = new WKTReader().read(wkt);

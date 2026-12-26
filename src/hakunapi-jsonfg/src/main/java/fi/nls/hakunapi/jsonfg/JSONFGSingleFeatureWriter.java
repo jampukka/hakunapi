@@ -94,7 +94,7 @@ public class JSONFGSingleFeatureWriter extends HakunaGeoJSONSingleFeatureWriter 
     @Override
     public void writeGeometry(String name, HakunaGeometry geometry) throws Exception {
         geometryCached = true;
-        cachedGeometry = geometry;
+        cachedGeometry = geometry == null || geometry.isEmptyPoint() ? null : geometry;
     }
 
     @Override

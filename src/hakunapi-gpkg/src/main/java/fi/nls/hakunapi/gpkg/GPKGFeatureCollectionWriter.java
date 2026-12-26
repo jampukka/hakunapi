@@ -3,6 +3,7 @@ package fi.nls.hakunapi.gpkg;
 import java.io.File;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.EnumSet;
@@ -136,6 +137,10 @@ public class GPKGFeatureCollectionWriter extends GPKGFeatureWriter implements Fe
 
     @Override
     public void writeGeometry(String name, HakunaGeometry geometry) throws Exception {
+        if (geometry == null) {
+            insert.setNull(2, Types.BLOB);
+            return;
+        }
         Envelope env = geometry.boundedBy();
         envelope.expandToInclude(env);
         int headerLen = GPKGGeometry.LENGHT_XY_ENVELOPE;

@@ -51,9 +51,11 @@ public class RtreeIndexExtension extends GPKGExtension {
 
     private void load(Connection c) throws SQLException {
         String sql = String.format("INSERT OR REPLACE INTO %s" +
-                " SELECT %s, st_minx(%s), st_maxx(%s), st_miny(%s), st_maxy(%s) FROM %s",
+                " SELECT %s, st_minx(%s), st_maxx(%s), st_miny(%s), st_maxy(%s) FROM %s" +
+                " WHERE %s NOT NULL AND NOT ST_IsEmpty(%s)",
                 qRtree,
-                qId, qColumn, qColumn, qColumn, qColumn, qTable);
+                qId, qColumn, qColumn, qColumn, qColumn, qTable,
+                qColumn, qColumn);
         execute(c, sql);
     }
 

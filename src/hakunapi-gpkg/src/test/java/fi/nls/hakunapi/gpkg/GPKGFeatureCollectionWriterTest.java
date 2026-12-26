@@ -22,11 +22,16 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.GeometryFactory;
+import org.locationtech.jts.io.WKBWriter;
+import org.locationtech.jts.io.WKTReader;
 
 import fi.nls.hakunapi.core.FeatureProducer;
 import fi.nls.hakunapi.core.SRIDCode;
 import fi.nls.hakunapi.core.SimpleFeatureType;
+import fi.nls.hakunapi.core.geom.HakunaGeometry;
+import fi.nls.hakunapi.core.geom.HakunaGeometryEWKB;
 import fi.nls.hakunapi.core.geom.HakunaGeometryJTS;
 import fi.nls.hakunapi.core.geom.HakunaGeometryType;
 import fi.nls.hakunapi.core.property.HakunaProperty;
@@ -134,6 +139,44 @@ public class GPKGFeatureCollectionWriterTest {
             assertEquals(Arrays.asList(3), ids(s, "SELECT id FROM " + rtree + " WHERE maxx < 20"));
             s.execute("DELETE FROM \"a\"\"b\" WHERE \"fid\"\"\" = 2");
             assertEquals(Arrays.asList(1, 3), ids(s, "SELECT id FROM " + rtree + " ORDER BY id"));
+        }
+    }
+
+    /** They are in the table but not in the spatial index */
+    @Test
+    public void testEmptyAndMissingGeometries() throws Exception {
+        HakunaProperty id = new HakunaPropertyInt("fid", TABLE, "fid", false, true);
+        SimpleFeatureType ft = featureType(id, Collections.emptyList());
+        ft.setGeom(new HakunaPropertyGeometry(GEOM, TABLE, GEOM, true, HakunaGeometryType.GEOMETRY, new int[] { 4326 }, 4326, 2, true));
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        GPKGFeatureCollectionWriter w = new GPKGFeatureCollectionWriter(tmp.getRoot());
+        w.init(out, SRIDCode.WGS84);
+        w.startFeatureCollection(ft, TABLE);
+        String[] empty = { "POINT EMPTY", "POLYGON EMPTY", "MULTIPOINT (EMPTY)", "GEOMETRYCOLLECTION (POINT EMPTY)", "GEOMETRYCOLLECTION EMPTY" };
+        List<HakunaGeometry> geometries = new ArrayList<>();
+        geometries.add(point(10, 20));
+        geometries.add(null);
+        for (String wkt : empty) {
+            Geometry g = new WKTReader().read(wkt);
+            geometries.add(new HakunaGeometryJTS(g));
+            geometries.add(new HakunaGeometryEWKB(new WKBWriter().write(g)));
+        }
+        for (int i = 0; i < geometries.size(); i++) {
+            w.startFeature(i);
+            w.writeGeometry(GEOM, geometries.get(i));
+            w.endFeature();
+        }
+        w.endFeatureCollection();
+        w.end(false, Collections.emptyList(), geometries.size());
+        w.close();
+
+        try (Connection c = open(out); Statement s = c.createStatement()) {
+            new ST_IsEmpty().create(c);
+            assertEquals(Arrays.asList(0), ids(s, "SELECT id FROM \"rtree_a\"\"b_Pituus (m)\""));
+            assertEquals(Arrays.asList(1), ids(s, "SELECT fid FROM \"a\"\"b\" WHERE \"Pituus (m)\" IS NULL"));
+            assertEquals(Arrays.asList(2 * empty.length), ids(s, "SELECT count(*) FROM \"a\"\"b\" WHERE \"Pituus (m)\" NOT NULL AND ST_IsEmpty(\"Pituus (m)\")"));
+            assertEquals(Arrays.asList(10), ids(s, "SELECT max_x FROM gpkg_contents"));
         }
     }
 

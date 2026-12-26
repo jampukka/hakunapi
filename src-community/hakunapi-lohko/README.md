@@ -158,9 +158,9 @@ For each feature varints: the type of the geometry, then the numbers of its memb
 | MultiPoint | 4 | points |
 | MultiLineString | 5 | lines; for each line its points |
 | MultiPolygon | 6 | polygons; for each polygon: rings, for each ring its points |
+| GeometryCollection | 7 | geometries; for each geometry its type and numbers as here, which may be another GeometryCollection |
 
-An empty Point is written as 0, and an empty Point in a MultiPoint is left out. A GeometryCollection cannot be written; neither
-does Hakunapi's GeoJSON write it.
+An empty Point is written as 0, and an empty Point in a MultiPoint or a GeometryCollection is left out.
 
 **A ring of a polygon is without its closing point**, in the numbers of points and in the coordinates. The reader adds the
 first point of the ring to its end, if the ring has any points. A closing point that has another z or m than the first one

@@ -75,7 +75,7 @@ public class HakunaGeometryJTS implements NavigableHakunaGeometry {
         } else if (geom instanceof MultiPolygon) {
             writeMultiPolygon((MultiPolygon) geom, writer, init);
         } else if (geom instanceof GeometryCollection) {
-            throw new RuntimeException("Geometry collection not yet implemented");
+            writeGeometryCollection((GeometryCollection) geom, writer);
         } else {
             throw new RuntimeException("Unknown geometry type");
         }
@@ -175,6 +175,18 @@ public class HakunaGeometryJTS implements NavigableHakunaGeometry {
         }
     }
 
+    private void writeGeometryCollection(GeometryCollection geom, GeometryWriter writer) throws Exception {
+        writer.init(HakunaGeometryType.GEOMETRYCOLLECTION, geom.getSRID(), getDimensionFromFirstCoordinate(geom));
+        for (int i = 0; i < geom.getNumGeometries(); i++) {
+            Geometry g = geom.getGeometryN(i);
+            // An empty point has no coordinates to write, it is left out as it is of a MultiPoint
+            if (!(g instanceof Point) || !g.isEmpty()) {
+                writeGeometry(g, writer, true);
+            }
+        }
+        writer.end();
+    }
+
     private void writeCoordinateSequence(CoordinateSequence cs, GeometryWriter writer) throws Exception {
         for (int i = 0; i < cs.size(); i++) {
             switch (cs.getDimension()) {
@@ -194,6 +206,11 @@ public class HakunaGeometryJTS implements NavigableHakunaGeometry {
     @Override
     public Envelope boundedBy() {
         return geom.getEnvelopeInternal();
+    }
+
+    @Override
+    public boolean isEmptyPoint() {
+        return geom instanceof Point && geom.isEmpty();
     }
 
     @Override
@@ -247,7 +264,8 @@ public class HakunaGeometryJTS implements NavigableHakunaGeometry {
 
             @Override
             public boolean isDone() {
-                return true;
+                // Asked also after an empty part, which has no coordinate
+                return intptr[0] != 0;
             }
 
             @Override
@@ -324,7 +342,7 @@ public class HakunaGeometryJTS implements NavigableHakunaGeometry {
     }
 
     private static int numMeasures(Geometry g) {
-        int[] intptr = new int[1];
+        int[] intptr = { -1 };
         g.apply(new CoordinateSequenceFilter() {
 
             @Override
@@ -334,7 +352,7 @@ public class HakunaGeometryJTS implements NavigableHakunaGeometry {
 
             @Override
             public boolean isDone() {
-                return true;
+                return intptr[0] >= 0;
             }
 
             @Override
@@ -342,7 +360,7 @@ public class HakunaGeometryJTS implements NavigableHakunaGeometry {
                 intptr[0] = seq.getMeasures();
             }
         });
-        return intptr[0];
+        return Math.max(intptr[0], 0);
     }
 
 }

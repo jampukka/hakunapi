@@ -1,7 +1,6 @@
 package fi.nls.hakunapi.core.property.simple;
 
 import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -92,7 +91,7 @@ public class HakunaPropertyGeometryTest {
     }
 
     @Test
-    public void geometryCollectionTakesJtsRouteAndSimpleGeometriesStayInPlace() throws Exception {
+    public void testGeometriesAreReprojectedInPlace() throws Exception {
         SimpleFeatureType ft = new SimpleFeatureType() {
             @Override
             public FeatureProducer getFeatureProducer() {
@@ -128,15 +127,8 @@ public class HakunaPropertyGeometryTest {
         ctx.setSRID(3857);
         BiConsumer<ValueProvider, ValueContainer> mapper = prop.getMapperFunction(0, 0, ctx);
 
-        String collection = "GEOMETRYCOLLECTION(POINT(30 10),LINESTRING(30 10,10 30,40 40))";
-        HakunaGeometryEWKB gc = ewkb(collection);
-        Geometry gcExpected = WKT.read(collection);
-        gcExpected.apply(new JTSTransformer(SHIFT));
-        HakunaGeometry gcOut = reproject(mapper, gc);
-        assertNotSame("GEOMETRYCOLLECTION takes the JTS route", gc, gcOut);
-        assertTrue("GEOMETRYCOLLECTION coordinates", gcExpected.equalsExact(gcOut.toJTSGeometry()));
-
-        for (String wkt : new String[] { "POINT(30 10)", "LINESTRING(30 10,10 30,40 40)" }) {
+        for (String wkt : new String[] { "POINT(30 10)", "LINESTRING(30 10,10 30,40 40)",
+                "GEOMETRYCOLLECTION(POINT EMPTY,POINT(30 10),GEOMETRYCOLLECTION(MULTIPOLYGON(((0 0,9 0,9 9,0 0)),((20 20,30 20,30 30,20 20)))),LINESTRING(30 10,10 30))" }) {
             Geometry expected = WKT.read(wkt);
             expected.apply(new JTSTransformer(SHIFT));
             HakunaGeometryEWKB geom = ewkb(wkt);

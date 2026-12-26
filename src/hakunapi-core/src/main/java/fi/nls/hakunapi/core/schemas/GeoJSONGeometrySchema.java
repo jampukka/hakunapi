@@ -28,14 +28,15 @@ public final class GeoJSONGeometrySchema {
 
     public static final Schema getSchema(HakunaGeometryType type) {
         if (type == HakunaGeometryType.GEOMETRY) {
-            return new ComposedSchema().oneOf(GEOMETRY_ONE_OF.stream()
-                    .map(GeoJSONGeometrySchema::getSchema)
-                    .collect(Collectors.toList()));
+            ComposedSchema schema = getOneOfSchema();
+            schema.addOneOfItem(getSchema(HakunaGeometryType.GEOMETRYCOLLECTION));
+            return schema;
         } else if (type == HakunaGeometryType.GEOMETRYCOLLECTION) {
             ObjectSchema schema = new ObjectSchema();
             schema.required(Arrays.asList("type", "geometries"));
             schema.addProperty("type", new StringSchema()._enum(Collections.singletonList(type.geoJsonType)));
-            schema.addProperty("geometries", getSchema(HakunaGeometryType.GEOMETRY));
+            // Collections inside each other are not told, the schema would never end
+            schema.addProperty("geometries", new ArraySchema().items(getOneOfSchema()));
             return schema;
         } else {
             ObjectSchema schema = new ObjectSchema();
@@ -44,6 +45,14 @@ public final class GeoJSONGeometrySchema {
             schema.addProperty("coordinates", getCoordinatesSchema(type));
             return schema;
         }
+    }
+
+    private static ComposedSchema getOneOfSchema() {
+        ComposedSchema schema = new ComposedSchema();
+        schema.oneOf(GEOMETRY_ONE_OF.stream()
+                .map(GeoJSONGeometrySchema::getSchema)
+                .collect(Collectors.toList()));
+        return schema;
     }
 
     private static final Schema getCoordinatesSchema(HakunaGeometryType type) {

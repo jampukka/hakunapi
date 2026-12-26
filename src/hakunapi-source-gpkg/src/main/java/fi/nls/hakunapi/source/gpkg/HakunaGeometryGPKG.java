@@ -9,6 +9,7 @@ import org.locationtech.jts.io.WKBReader;
 
 import fi.nls.hakunapi.core.GeometryWriter;
 import fi.nls.hakunapi.core.geom.WKBBacked;
+import fi.nls.hakunapi.core.geom.HakunaGeometryEWKB;
 import fi.nls.hakunapi.core.geom.HakunaGeometryJTS;
 import fi.nls.hakunapi.core.geom.HakunaGeometryType;
 import fi.nls.hakunapi.gpkg.GPKGGeometry;
@@ -47,7 +48,7 @@ public class HakunaGeometryGPKG implements WKBBacked {
         boolean hasZ = thousands == 1 || thousands == 3;
         boolean hasM = thousands == 2 || thousands == 3;
         dimension = 2 + (hasZ ? 1 : 0) + (hasM ? 1 : 0);
-        type = typeInt & 0x7;
+        type = HakunaGeometryEWKB.getBasicType(typeInt);
         dataStart = bb.position();
     }
 
@@ -59,12 +60,22 @@ public class HakunaGeometryGPKG implements WKBBacked {
 
     @Override
     public void write(GeometryWriter writer) throws Exception {
+        final ByteOrder order = bb.order();
         bb.position(dataStart);
+        write(writer, type);
+        // The members have orders of their own
+        bb.order(order);
+    }
+
+    /** The geometry whose body is at the position */
+    private void write(GeometryWriter writer, int type) throws Exception {
         final int n;
         switch (type) {
         case 1:
             writer.init(HakunaGeometryType.POINT, srid, dimension);
-            writePoint(writer);
+            if (!skipEmptyPoint()) {
+                writePoint(writer);
+            }
             writer.end();
             return;
         case 2:
@@ -82,11 +93,11 @@ public class HakunaGeometryGPKG implements WKBBacked {
             writer.startRing();
             n = bb.getInt();
             for (int i = 0; i < n; i++) {
-                if (bb.get() != 0) {
-                    bb.order(ByteOrder.LITTLE_ENDIAN);
-                }
+                bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
                 bb.getInt();
-                writePoint(writer);
+                if (!skipEmptyPoint()) {
+                    writePoint(writer);
+                }
             }
             writer.endRing();
             writer.end();
@@ -96,9 +107,7 @@ public class HakunaGeometryGPKG implements WKBBacked {
             writer.startRing();
             n = bb.getInt();
             for (int i = 0; i < n; i++) {
-                if (bb.get() != 0) {
-                    bb.order(ByteOrder.LITTLE_ENDIAN);
-                }
+                bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
                 bb.getInt();
                 writeRing(writer);
             }
@@ -110,26 +119,55 @@ public class HakunaGeometryGPKG implements WKBBacked {
             writer.startRing();
             n = bb.getInt();
             for (int i = 0; i < n; i++) {
-                if (bb.get() != 0) {
-                    bb.order(ByteOrder.LITTLE_ENDIAN);
-                }
+                bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
                 bb.getInt();
                 writeRings(writer);
             }
             writer.endRing();
             writer.end();
             return;
+        case 7:
+            writer.init(HakunaGeometryType.GEOMETRYCOLLECTION, srid, dimension);
+            n = bb.getInt();
+            for (int i = 0; i < n; i++) {
+                bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
+                int memberType = HakunaGeometryEWKB.getBasicType(bb.getInt());
+                if (memberType != 1 || !skipEmptyPoint()) {
+                    write(writer, memberType);
+                }
+            }
+            writer.end();
+            return;
         default:
-            // TODO handle GeometryCollection
             throw new IllegalArgumentException();
         }
+    }
+
+    private boolean skipEmptyPoint() {
+        final int pos = bb.position();
+        if (isEmptyPoint(pos)) {
+            bb.position(pos + dimension * Double.BYTES);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean isEmptyPoint(int pos) {
+        return Double.isNaN(bb.getDouble(pos)) || Double.isNaN(bb.getDouble(pos + Double.BYTES));
+    }
+
+    @Override
+    public boolean isEmptyPoint() {
+        return type == 1 && isEmptyPoint(dataStart);
     }
 
     public void writePoint(GeometryWriter writer) throws Exception {
         if (dimension == 2) {
             writer.writeCoordinate(bb.getDouble(), bb.getDouble());
-        } else {
+        } else if (dimension == 3) {
             writer.writeCoordinate(bb.getDouble(), bb.getDouble(), bb.getDouble());
+        } else if (dimension == 4) {
+            writer.writeCoordinate(bb.getDouble(), bb.getDouble(), bb.getDouble(), bb.getDouble());
         }
     }
 
@@ -174,6 +212,8 @@ public class HakunaGeometryGPKG implements WKBBacked {
     @Override
     public Envelope boundedBy() {
         Envelope e = new Envelope();
+        final ByteOrder order = bb.order();
+        bb.position(dataStart);
         int n;
         switch (type) {
         case 1:
@@ -188,9 +228,7 @@ public class HakunaGeometryGPKG implements WKBBacked {
         case 4:
             n = bb.getInt();
             for (int i = 0; i < n; i++) {
-                if (bb.get() != 0) {
-                    bb.order(ByteOrder.LITTLE_ENDIAN);
-                }
+                bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
                 bb.getInt(); // Skip type
                 expandToIncludeCurrentPoint(e);
             }
@@ -198,9 +236,7 @@ public class HakunaGeometryGPKG implements WKBBacked {
         case 5:
             n = bb.getInt();
             for (int i = 0; i < n; i++) {
-                if (bb.get() != 0) {
-                    bb.order(ByteOrder.LITTLE_ENDIAN);
-                }
+                bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
                 bb.getInt(); // Skip type
                 expandToIncludeCurrentRing(e);
             }
@@ -208,22 +244,25 @@ public class HakunaGeometryGPKG implements WKBBacked {
         case 6:
             n = bb.getInt();
             for (int i = 0; i < n; i++) {
-                if (bb.get() != 0) {
-                    bb.order(ByteOrder.LITTLE_ENDIAN);
-                }
+                bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
                 bb.getInt(); // Skip type
                 expandToIncludeCurrentPolygon(e);
             }
             break;
+        case 7:
+            return toJTSGeometry().getEnvelopeInternal();
         default:
-            // TODO handle GeometryCollection
             throw new IllegalArgumentException();
         }
 
+        bb.order(order);
         return e;
     }
 
     private void expandToIncludeCurrentPoint(Envelope e) {
+        if (skipEmptyPoint()) {
+            return;
+        }
         int extraDimensionSkipPerPoint = (dimension - 2) * 8;
         e.expandToInclude(bb.getDouble(), bb.getDouble());
         bb.position(bb.position() + extraDimensionSkipPerPoint);
@@ -240,6 +279,9 @@ public class HakunaGeometryGPKG implements WKBBacked {
 
     private void expandToIncludeCurrentPolygon(Envelope e) {
         int numRings = bb.getInt();
+        if (numRings == 0) {
+            return;
+        }
 
         // Only expand by exterior ring
         expandToIncludeCurrentRing(e);

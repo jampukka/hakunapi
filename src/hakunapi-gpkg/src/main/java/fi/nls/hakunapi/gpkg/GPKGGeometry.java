@@ -16,6 +16,8 @@ public class GPKGGeometry {
     public static final byte BYTE_ORDER_BE = 0;
     public static final byte BYTE_ORDER_LE = 1;
 
+    public static final byte EMPTY = 1 << 4;
+
     public static final byte NO_ENVELOPE = 0;
     public static final byte XY_ENVELOPE = 1;
     public static final byte XYZ_ENVELOPE = 2;
@@ -41,6 +43,11 @@ public class GPKGGeometry {
         ByteOrder nativeOrder = ByteOrder.nativeOrder();
         byte flags = nativeOrder == ByteOrder.BIG_ENDIAN ? BYTE_ORDER_BE : BYTE_ORDER_LE;
         flags |= XY_ENVELOPE << 1;
+        // The envelope of an empty geometry is NaN
+        final boolean empty = envelope.isNull();
+        if (empty) {
+            flags |= EMPTY;
+        }
 
         ByteBuffer bb = ByteBuffer.wrap(buf);
         bb.order(nativeOrder);
@@ -49,16 +56,16 @@ public class GPKGGeometry {
         bb.put(2, (byte) 0); // version, 0 = version 1
         bb.put(3, flags);
         bb.putInt(4, srid);
-        bb.putDouble(8, envelope.getMinX());
-        bb.putDouble(16, envelope.getMaxX());
-        bb.putDouble(24, envelope.getMinY());
-        bb.putDouble(32, envelope.getMaxY());
+        bb.putDouble(8, empty ? Double.NaN : envelope.getMinX());
+        bb.putDouble(16, empty ? Double.NaN : envelope.getMaxX());
+        bb.putDouble(24, empty ? Double.NaN : envelope.getMinY());
+        bb.putDouble(32, empty ? Double.NaN : envelope.getMaxY());
 
         return buf;
     }
 
     public static boolean isEmpty(byte flags) {
-        return (flags & (1 << 4)) != 0;
+        return (flags & EMPTY) != 0;
     }
 
     public static int getEnvelopeIndicatorCode(byte flags) {

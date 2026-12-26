@@ -91,11 +91,17 @@ public abstract class WFS110FeatureWriterBase implements FeatureWriter {
 
     @Override
     public void writeGeometry(String name, HakunaGeometry geometry) throws Exception {
+        if (geometry == null || geometry.isEmptyPoint()) {
+            return;
+        }
         geometry.write(new GMLGeometryWriter(xml, formatter, currentFID, name));
     }
 
     @Override
     public void writeProperty(String name, HakunaGeometry geometry) throws Exception {
+        if (geometry == null || geometry.isEmptyPoint()) {
+            return;
+        }
         geometry.write(new GMLGeometryWriter(xml, formatter, currentFID, name));
     }
 

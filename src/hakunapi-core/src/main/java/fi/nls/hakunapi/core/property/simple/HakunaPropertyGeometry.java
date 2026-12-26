@@ -127,7 +127,8 @@ public class HakunaPropertyGeometry extends HakunaPropertyDynamic {
                     new Schema<>().$ref("https://geojson.org/schema/Polygon.json"),
                     new Schema<>().$ref("https://geojson.org/schema/MultiPoint.json"),
                     new Schema<>().$ref("https://geojson.org/schema/MultiLineString.json"),
-                    new Schema<>().$ref("https://geojson.org/schema/MultiPolygon.json")
+                    new Schema<>().$ref("https://geojson.org/schema/MultiPolygon.json"),
+                    new Schema<>().$ref("https://geojson.org/schema/GeometryCollection.json")
             ));
         default:
             throw new RuntimeException("Unknown property type");
@@ -166,8 +167,7 @@ public class HakunaPropertyGeometry extends HakunaPropertyDynamic {
                 return;
             }
             // Per-geometry dimension: a column may advertise Z over plain XY bytes or mix both.
-            // GeometryCollection (type 7) is not walked in place; it takes the JTS path.
-            if (hg instanceof WKBBacked wkb && wkb.getDimension() == 2 && wkb.getGeometryType() <= 6) {
+            if (hg instanceof WKBBacked wkb && wkb.getDimension() == 2 && wkb.getGeometryType() <= 7) {
                 try {
                     wkbt.transform(wkb);
                 } catch (Exception e) {

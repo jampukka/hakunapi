@@ -5,14 +5,19 @@ import static org.junit.Assert.assertTrue;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.Test;
+import org.locationtech.jts.geom.Envelope;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.io.WKBWriter;
 import org.locationtech.jts.io.WKTReader;
 
+import fi.nls.hakunapi.core.GeometryWriter;
 import fi.nls.hakunapi.core.geom.HakunaGeometryFactory;
 import fi.nls.hakunapi.core.geom.HakunaGeometryJTS;
+import fi.nls.hakunapi.core.geom.HakunaGeometryType;
 import fi.nls.hakunapi.core.geom.NavigableHakunaGeometry;
 import fi.nls.hakunapi.gpkg.GPKGGeometry;
 
@@ -39,6 +44,25 @@ public class HakunaGeometryGPKGNavigableTest {
     @Test
     public void pointMatchesJts() throws Exception {
         assertSameCoordinates("POINT (385000 6672000)");
+    }
+
+    @Test
+    public void geometryCollectionMatchesJts() throws Exception {
+        String wkt = "GEOMETRYCOLLECTION (POINT (1 2), LINESTRING (3 4, 5 6))";
+        assertSameCoordinates(wkt);
+        HakunaGeometryGPKG g = gpkg(wkt);
+        assertEquals(new Envelope(1, 5, 2, 6), g.boundedBy());
+        List<HakunaGeometryType> written = new ArrayList<>();
+        g.write(new GeometryWriter() {
+            @Override public void init(HakunaGeometryType type, int srid, int dimension) { written.add(type); }
+            @Override public void end() { }
+            @Override public void writeCoordinate(double x, double y) { }
+            @Override public void writeCoordinate(double x, double y, double z) { }
+            @Override public void writeCoordinate(double x, double y, double z, double m) { }
+            @Override public void startRing() { }
+            @Override public void endRing() { }
+        });
+        assertEquals(List.of(HakunaGeometryType.GEOMETRYCOLLECTION, HakunaGeometryType.POINT, HakunaGeometryType.LINESTRING), written);
     }
 
     @Test

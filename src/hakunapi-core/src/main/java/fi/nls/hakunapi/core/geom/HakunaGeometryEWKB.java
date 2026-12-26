@@ -5,7 +5,6 @@ import java.nio.ByteOrder;
 
 import org.locationtech.jts.geom.Envelope;
 import org.locationtech.jts.geom.Geometry;
-import org.locationtech.jts.io.WKBConstants;
 import org.locationtech.jts.io.WKBReader;
 
 import fi.nls.hakunapi.core.GeometryWriter;
@@ -46,7 +45,7 @@ public class HakunaGeometryEWKB implements WKBBacked {
         dimension = 2 + (hasZ ? 1 : 0) + (hasM ? 1 : 0);
         hasSrid = (extType & EWKB_HAS_SRID) != 0;
         srid = hasSrid ? bb.getInt() : 0;
-        type = extType & 0x7;
+        type = getBasicType(extType);
         dataStart = bb.position();
     }
 
@@ -57,12 +56,22 @@ public class HakunaGeometryEWKB implements WKBBacked {
 
     @Override
     public void write(GeometryWriter writer) throws Exception {
+        final ByteOrder order = bb.order();
         bb.position(dataStart);
+        write(writer, type);
+        // The members have orders of their own
+        bb.order(order);
+    }
+
+    /** The geometry whose body is at the position */
+    private void write(GeometryWriter writer, int type) throws Exception {
         final int n;
         switch (type) {
         case 1:
             writer.init(HakunaGeometryType.POINT, srid, dimension);
-            writePoint(writer);
+            if (!skipEmptyPoint()) {
+                writePoint(writer);
+            }
             writer.end();
             return;
         case 2:
@@ -80,11 +89,11 @@ public class HakunaGeometryEWKB implements WKBBacked {
             writer.startRing();
             n = bb.getInt();
             for (int i = 0; i < n; i++) {
-                if (bb.get() != 0) {
-                    bb.order(ByteOrder.LITTLE_ENDIAN);
-                }
+                bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
                 bb.getInt();
-                writePoint(writer);
+                if (!skipEmptyPoint()) {
+                    writePoint(writer);
+                }
             }
             writer.endRing();
             writer.end();
@@ -94,9 +103,7 @@ public class HakunaGeometryEWKB implements WKBBacked {
             writer.startRing();
             n = bb.getInt();
             for (int i = 0; i < n; i++) {
-                if (bb.get() != 0) {
-                    bb.order(ByteOrder.LITTLE_ENDIAN);
-                }
+                bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
                 bb.getInt();
                 writeRing(writer);
             }
@@ -108,19 +115,46 @@ public class HakunaGeometryEWKB implements WKBBacked {
             writer.startRing();
             n = bb.getInt();
             for (int i = 0; i < n; i++) {
-                if (bb.get() != 0) {
-                    bb.order(ByteOrder.LITTLE_ENDIAN);
-                }
+                bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
                 bb.getInt();
                 writeRings(writer);
             }
             writer.endRing();
             writer.end();
             return;
+        case 7:
+            writer.init(HakunaGeometryType.GEOMETRYCOLLECTION, srid, dimension);
+            n = bb.getInt();
+            for (int i = 0; i < n; i++) {
+                bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
+                int memberType = getBasicType(bb.getInt());
+                if (memberType != 1 || !skipEmptyPoint()) {
+                    write(writer, memberType);
+                }
+            }
+            writer.end();
+            return;
         default:
-            // TODO handle GeometryCollection
             throw new IllegalArgumentException();
         }
+    }
+
+    private boolean skipEmptyPoint() {
+        final int pos = bb.position();
+        if (isEmptyPoint(pos)) {
+            bb.position(pos + dimension * Double.BYTES);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean isEmptyPoint(int pos) {
+        return Double.isNaN(bb.getDouble(pos)) || Double.isNaN(bb.getDouble(pos + Double.BYTES));
+    }
+
+    @Override
+    public boolean isEmptyPoint() {
+        return type == 1 && isEmptyPoint(dataStart);
     }
 
     public void writePoint(GeometryWriter writer) throws Exception {
@@ -177,6 +211,8 @@ public class HakunaGeometryEWKB implements WKBBacked {
     @Override
     public Envelope boundedBy() {
         Envelope e = new Envelope();
+        final ByteOrder order = bb.order();
+        bb.position(dataStart);
         int n;
         switch (type) {
         case 1:
@@ -191,9 +227,7 @@ public class HakunaGeometryEWKB implements WKBBacked {
         case 4:
             n = bb.getInt();
             for (int i = 0; i < n; i++) {
-                if (bb.get() != 0) {
-                    bb.order(ByteOrder.LITTLE_ENDIAN);
-                }
+                bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
                 bb.getInt(); // Skip type
                 expandToIncludeCurrentPoint(e);
             }
@@ -201,9 +235,7 @@ public class HakunaGeometryEWKB implements WKBBacked {
         case 5:
             n = bb.getInt();
             for (int i = 0; i < n; i++) {
-                if (bb.get() != 0) {
-                    bb.order(ByteOrder.LITTLE_ENDIAN);
-                }
+                bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
                 bb.getInt(); // Skip type
                 expandToIncludeCurrentRing(e);
             }
@@ -211,22 +243,25 @@ public class HakunaGeometryEWKB implements WKBBacked {
         case 6:
             n = bb.getInt();
             for (int i = 0; i < n; i++) {
-                if (bb.get() != 0) {
-                    bb.order(ByteOrder.LITTLE_ENDIAN);
-                }
+                bb.order(bb.get() != 0 ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
                 bb.getInt(); // Skip type
                 expandToIncludeCurrentPolygon(e);
             }
             break;
+        case 7:
+            return toJTSGeometry().getEnvelopeInternal();
         default:
-            // TODO handle GeometryCollection
             throw new IllegalArgumentException();
         }
 
+        bb.order(order);
         return e;
     }
 
     private void expandToIncludeCurrentPoint(Envelope e) {
+        if (skipEmptyPoint()) {
+            return;
+        }
         int extraDimensionSkipPerPoint = (dimension - 2) * 8;
         e.expandToInclude(bb.getDouble(), bb.getDouble());
         bb.position(bb.position() + extraDimensionSkipPerPoint);
@@ -243,6 +278,9 @@ public class HakunaGeometryEWKB implements WKBBacked {
 
     private void expandToIncludeCurrentPolygon(Envelope e) {
         int numRings = bb.getInt();
+        if (numRings == 0) {
+            return;
+        }
 
         // Only expand by exterior ring
         expandToIncludeCurrentRing(e);
@@ -280,8 +318,9 @@ public class HakunaGeometryEWKB implements WKBBacked {
         return bb.getInt(0);
     }
 
+    /** Without the flags of EWKB and the thousands of ISO WKB. Not only 1-7: a PolyhedralSurface is 15 */
     public static int getBasicType(int type) {
-        return type & 0x7;
+        return (type & 0xFFFF) % 1000;
     }
 
     public static boolean hasZ(int type) {
@@ -342,56 +381,41 @@ public class HakunaGeometryEWKB implements WKBBacked {
         putInt(wkb, off + 1, bo, type + (hasZ ? OGC_HAS_Z : 0) + (hasM ? OGC_HAS_M : 0));
         System.arraycopy(ewkb, dataStart, wkb, off + 5, ewkb.length - dataStart);
 
-        int pos;
-        int bytesPerPoint = dimension * Double.BYTES;
-        int childType;
-        int numPoints, numRings, numGeoms;
+        putMemberTypes(wkb, off + 5, bo, type);
+    }
 
-        // This is just wrong if there are srids?
+    /**
+     * Changes the types of the members, all the way down, from EWKB's to OGC's
+     * @return where the geometry whose body is at pos ends
+     */
+    private int putMemberTypes(byte[] wkb, int pos, ByteOrder bo, int type) {
+        final int bytesPerPoint = dimension * Double.BYTES;
+        final int n;
         switch (type) {
         case 1:
+            return pos + bytesPerPoint;
         case 2:
+            return pos + 4 + getInt(wkb, pos, bo) * bytesPerPoint;
         case 3:
-            break;
+            n = getInt(wkb, pos, bo);
+            pos += 4;
+            for (int i = 0; i < n; i++) {
+                pos += 4 + getInt(wkb, pos, bo) * bytesPerPoint;
+            }
+            return pos;
         case 4:
-            childType = WKBConstants.wkbPoint + (hasZ ? OGC_HAS_Z : 0) + (hasM ? OGC_HAS_M : 0);
-            numGeoms = getInt(wkb, off + 5, bo);
-            pos = off + 9;
-            for (int i = 0; i < numGeoms; i++) {
-                bo = wkb[pos++] == 0 ? ByteOrder.BIG_ENDIAN : ByteOrder.LITTLE_ENDIAN;
-                putInt(wkb, pos, bo, childType);
-                pos += 4;
-                pos += bytesPerPoint; // Skip type, xyzm
-            }
-            break;
         case 5:
-            childType = WKBConstants.wkbLineString + (hasZ ? OGC_HAS_Z : 0) + (hasM ? OGC_HAS_M : 0);
-            numGeoms = getInt(wkb, off + 5, bo);
-            pos = off + 9;
-            for (int i = 0; i < numGeoms; i++) {
-                bo = wkb[pos++] == 0 ? ByteOrder.BIG_ENDIAN : ByteOrder.LITTLE_ENDIAN;
-                putInt(wkb, pos, bo, childType);
-                pos += 4;
-                numPoints = bb.getInt(pos);
-                pos += 4 + numPoints * bytesPerPoint;
-            }
-            break;
         case 6:
-            childType = WKBConstants.wkbPolygon + (hasZ ? OGC_HAS_Z : 0) + (hasM ? OGC_HAS_M : 0);
-            numGeoms = getInt(wkb, off + 5, bo);
-            pos = off + 9;
-            for (int i = 0; i < numGeoms; i++) {
-                bo = wkb[pos++] == 0 ? ByteOrder.BIG_ENDIAN : ByteOrder.LITTLE_ENDIAN;
-                putInt(wkb, pos, bo, childType);
-                pos += 4;
-                numRings = getInt(wkb, pos, bo);
-                pos += 4;
-                for (int j = 0; j < numRings; j++) {
-                    numPoints = getInt(wkb, pos, bo);
-                    pos += numPoints * bytesPerPoint;
-                }
+        case 7:
+            n = getInt(wkb, pos, bo);
+            pos += 4;
+            for (int i = 0; i < n; i++) {
+                ByteOrder memberOrder = wkb[pos++] == 0 ? ByteOrder.BIG_ENDIAN : ByteOrder.LITTLE_ENDIAN;
+                int memberType = getBasicType(getInt(wkb, pos, memberOrder));
+                putInt(wkb, pos, memberOrder, memberType + (hasZ ? OGC_HAS_Z : 0) + (hasM ? OGC_HAS_M : 0));
+                pos = putMemberTypes(wkb, pos + 4, memberOrder, memberType);
             }
-            break;
+            return pos;
         default:
             // TODO handle others
             throw new IllegalArgumentException();
