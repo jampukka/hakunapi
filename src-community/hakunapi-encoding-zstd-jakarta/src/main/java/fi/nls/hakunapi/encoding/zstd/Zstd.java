@@ -53,7 +53,12 @@ public final class Zstd {
      *              to {@code out} uncompressed: takes the Content-Encoding away
      */
     public ZstdOutputStream compress(OutputStream out, Runnable small) {
-        return new ZstdOutputStream(out, this, settings.minSize(), small);
+        return compress(out, small, () -> { });
+    }
+
+    /** @param large called before the first compressed byte is written to {@code out} */
+    ZstdOutputStream compress(OutputStream out, Runnable small, Runnable large) {
+        return new ZstdOutputStream(out, this, settings.minSize(), small, large);
     }
 
     /**
@@ -61,7 +66,7 @@ public final class Zstd {
      * written there is no frame either.
      */
     public ZstdOutputStream compress(OutputStream out) {
-        return new ZstdOutputStream(out, this, 0, () -> { });
+        return new ZstdOutputStream(out, this, 0, () -> { }, () -> { });
     }
 
     ZstdContext acquire() throws IOException {

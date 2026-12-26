@@ -15,14 +15,28 @@
             the ffm profile in ../pom.xml.
         -->
         <maven.compiler.release>22</maven.compiler.release>
+        <jakarta.servlet-api.version>6.0.0</jakarta.servlet-api.version>
         <jakarta.ws.rs-api.version>3.1.0</jakarta.ws.rs-api.version>
     </properties>
 
     <dependencies>
         <dependency>
             <groupId>fi.nls.hakunapi</groupId>
+            <artifactId>hakunapi-dispatcher-jakarta</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Only for an application that serves with Jersey, which has it itself -->
+        <dependency>
+            <groupId>fi.nls.hakunapi</groupId>
             <artifactId>hakunapi-simple-servlet-jakarta</artifactId>
             <version>${project.version}</version>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <version>${jakarta.servlet-api.version}</version>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>jakarta.ws.rs</groupId>

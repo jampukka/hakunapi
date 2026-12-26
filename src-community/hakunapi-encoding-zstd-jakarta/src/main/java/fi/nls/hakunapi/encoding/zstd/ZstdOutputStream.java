@@ -19,6 +19,7 @@ public final class ZstdOutputStream extends OutputStream {
     private final OutputStream out;
     private final Zstd zstd;
     private final Runnable small;
+    private final Runnable large;
     /** The first bytes, null when the context has them */
     private byte[] first;
     private int count;
@@ -27,11 +28,12 @@ public final class ZstdOutputStream extends OutputStream {
     private boolean finished;
     private boolean closed;
 
-    ZstdOutputStream(OutputStream out, Zstd zstd, int minSize, Runnable small) {
+    ZstdOutputStream(OutputStream out, Zstd zstd, int minSize, Runnable small, Runnable large) {
         this.out = out;
         this.zstd = zstd;
         this.first = new byte[minSize];
         this.small = small;
+        this.large = large;
     }
 
     @Override
@@ -51,6 +53,7 @@ public final class ZstdOutputStream extends OutputStream {
                 return;
             }
             ctx = zstd.acquire();
+            large.run();
             ctx.write(first, 0, count, out);
             first = null;
         }
