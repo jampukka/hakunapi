@@ -68,11 +68,11 @@ public class FeatureService extends ServiceBase {
     public static final List<GetFeatureParam> ITEMS_PARAMS = Arrays.asList(
             new FParam(),
             new CollectionsParam(),
+            new SortbyParam(), // After the collections it orders, before NextParam and PropertiesParam that use the order
             new LimitParam(),
             new BboxParam(),
             new DatetimeParam(),
             new NextParam(),
-            new SortbyParam(),
             new CrsParam(),
             new BboxCrsParam(),
             new PropertiesParam(),
@@ -93,7 +93,7 @@ public class FeatureService extends ServiceBase {
     private static final Map<ConformanceClass, List<GetFeatureParam>> COLLECTION_ITEMS_CONFORMANCE_PARAMS = new HashMap<>();
     static {
         COLLECTION_ITEMS_CONFORMANCE_PARAMS.put(ConformanceClass.Core,
-                Arrays.asList(new FParam(), new LimitParam(), new NextParam(), new BboxParam(), new DatetimeParam(), new PropertiesParam(), new SortbyParam())); // PropertiesParam and SortbyParam aren't actually part of Core
+                Arrays.asList(new FParam(), new SortbyParam(), new LimitParam(), new NextParam(), new BboxParam(), new DatetimeParam(), new PropertiesParam())); // PropertiesParam and SortbyParam aren't actually part of Core
         COLLECTION_ITEMS_CONFORMANCE_PARAMS.put(ConformanceClass.CRS,
                 Arrays.asList(new CrsParam(), new BboxCrsParam()));
         COLLECTION_ITEMS_CONFORMANCE_PARAMS.put(ConformanceClass.FILTER,

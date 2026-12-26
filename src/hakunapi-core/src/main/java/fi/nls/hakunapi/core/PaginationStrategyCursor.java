@@ -27,6 +27,10 @@ public class PaginationStrategyCursor implements PaginationStrategy {
 
     @Override
     public void apply(GetFeatureRequest request, NextCursor cursor) {
+        if (cursor.getOffset() < 0) {
+            // A cursor of these has no offset. One of another strategy may tell itself apart by this
+            throw new IllegalArgumentException("Invalid next cursor");
+        }
         GetFeatureCollection c = request.getCollections().get(0);
         List<OrderBy> orderBy = c.getOrderBy();
         int n = orderBy.size();
@@ -53,7 +57,17 @@ public class PaginationStrategyCursor implements PaginationStrategy {
 
         request.setFirstPage(false);
         request.setOffset(cursor.getOffset());
-        request.getCollections().forEach(col -> col.setPaginationStrategy(this));
+        c.setPaginationStrategy(this);
+        continueByCursor(request);
+    }
+
+    /** The collections after the first one: /items has no offset parameter, so their next links are cursors too */
+    public static void continueByCursor(GetFeatureRequest request) {
+        for (GetFeatureCollection c : request.getCollections()) {
+            if (c.getPaginationStrategy() == PaginationStrategyOffset.INSTANCE) {
+                c.setPaginationStrategy(INSTANCE);
+            }
+        }
     }
 
     @Override

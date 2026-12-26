@@ -200,6 +200,11 @@ public class LocalizedFeatureType implements FeatureType {
     }
 
     @Override
+    public List<OrderBy> getOrderBy(String sortby) {
+        return wrapped.getOrderBy(sortby);
+    }
+
+    @Override
     public FeatureProducer getFeatureProducer() {
         return wrapped.getFeatureProducer();
     }

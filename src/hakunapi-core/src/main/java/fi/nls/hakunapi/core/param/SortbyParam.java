@@ -1,6 +1,8 @@
 package fi.nls.hakunapi.core.param;
 
 import fi.nls.hakunapi.core.FeatureServiceConfig;
+import fi.nls.hakunapi.core.FeatureType;
+import fi.nls.hakunapi.core.request.GetFeatureCollection;
 import fi.nls.hakunapi.core.request.GetFeatureRequest;
 import io.swagger.v3.oas.models.parameters.Parameter;
 
@@ -22,12 +24,14 @@ public class SortbyParam implements GetFeatureParam {
     @Override
     public void modify(FeatureServiceConfig service, GetFeatureRequest request, String value)
             throws IllegalArgumentException {
-        request.getCollections().forEach(c -> c.setOrderBy(c.getFt().getDefaultOrderBy()));
-    }
-
-    @Override
-    public int priority() {
-        return -1; // Run before next/offset params
+        for (GetFeatureCollection c : request.getCollections()) {
+            FeatureType ft = c.getFt();
+            c.setOrderBy(ft.getOrderBy(value));
+            if (c.getOrderBy() != ft.getDefaultOrderBy()) {
+                // The response differs from that without the parameter: for the links and the key of a cached one
+                request.addQueryParam(getParamName(), value);
+            }
+        }
     }
 
 }

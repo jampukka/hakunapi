@@ -55,6 +55,10 @@ public interface FeatureType {
     public default List<OrderBy> getDefaultOrderBy() {
         return Collections.emptyList();
     }
+    /** @param sortby as in the request, null if it has none */
+    public default List<OrderBy> getOrderBy(String sortby) {
+        return getDefaultOrderBy();
+    }
 
     public FeatureProducer getFeatureProducer();
 
