@@ -52,6 +52,7 @@
 - The PostGIS and GeoPackage sources quote every table and column name in SQL, so columns with a parenthesis or a quote in the name work. A name containing `(` used to be added to the statement as is.
 - GeoPackage output quotes table, column and spatial index names in SQL. A property name containing `"` used to fail the download, or alter the statement if the name came from someone else's data.
 - The memory used for PMTiles directories is bounded, for services that open archives made by others: a directory is limited to 4 MiB and the leaf directory cache to 32 MiB.
+- A remote PMTiles archive on a server that does not support range requests is refused without reading the whole file into memory first, and a range has to arrive in 30 seconds. A server that stopped in the middle of one was waited for without a limit.
 - A response with a `Content-Length` is no longer gzipped, nor is an image other than SVG. A stored uncompressed tile went out gzipped with the uncompressed length, so the browser waited for bytes that never came. Stored uncompressed vector tiles are now sent uncompressed; store them gzipped to save transfer.
 - `Content-Encoding: gzip` is only added to a response that has an entity to encode, no longer to OPTIONS, `HEAD`, 304 or a tile the container sends itself.
 - The OpenAPI document (`/api`) is built separately for each request. Concurrent requests filled the same maps, and parameters of a collection removed at runtime stayed in the document.
@@ -74,6 +75,7 @@
 - Stored tiles are sent with `Cache-Control: max-age=3600` instead of `max-age=604800, immutable`, since a tile URL does not change with its content. Set `default.tiles.layers.cacheControl` or `tiles.layers.<id>.cacheControl` for another value, for example the old one for data that never changes.
 - `ProjectionTransformerFactory` has a new required method `String getWKT(int srid)`, the WKT 1 definition of a CRS the factory supports, in x/y axis order. Custom implementations must add it. `hakunapi-gpkg` uses it for `gpkg_spatial_ref_sys` and no longer depends on GeoTools (`gt-epsg-hsql`) itself; the GeoPackage output now needs a projection factory that provides WKT, as `hakunapi-proj-gt` does.
 - The protected `HakunaGeoJSONWriter.propertyNameUTF8Cache` is removed; property names are now encoded once per collection in `PreparedProperties`. A subclass that used the cache must encode its names itself.
+- `RangeReader`, `FileRangeReader` and `HttpRangeReader` have moved from `hakunapi-tiles-source-pmtiles` to `hakunapi-tiles-core`, package `fi.nls.hakunapi.tiles.range`. Code that uses them, for example with `PMTilesArchive.open`, changes its imports.
 - Custom HTML templates (`formats.html.dir`) are autoescaped like the built-in ones:
   - Remove `?html` and `<#escape>`, they are now syntax errors. A template with an error fails the request; a collection or SRID specific one no longer falls back to the built-in template.
   - Inside `<script>`, replace `"${x}"` with `${jsonString(x)}` (no quotes) and the hand-built `data` of the map with `${dataJson?no_esc}`. Without this the map of an old copy does not work.

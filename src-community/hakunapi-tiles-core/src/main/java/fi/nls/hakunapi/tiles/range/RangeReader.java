@@ -1,4 +1,4 @@
-package fi.nls.hakunapi.tiles.source.pmtiles;
+package fi.nls.hakunapi.tiles.range;
 
 public interface RangeReader extends AutoCloseable {
     /** Offset and length in bytes; the returned array is owned by the caller. */

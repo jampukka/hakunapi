@@ -17,6 +17,9 @@ import fi.nls.hakunapi.tiles.MapTileLayer;
 import fi.nls.hakunapi.tiles.TileMatrixSetRegistry;
 import fi.nls.hakunapi.tiles.MapTileSource;
 import fi.nls.hakunapi.tiles.config.TilesConfigParser;
+import fi.nls.hakunapi.tiles.range.FileRangeReader;
+import fi.nls.hakunapi.tiles.range.HttpRangeReader;
+import fi.nls.hakunapi.tiles.range.RangeReader;
 
 public class PMTilesTileSource implements MapTileSource {
     private static final Logger LOG = LoggerFactory.getLogger(PMTilesTileSource.class);

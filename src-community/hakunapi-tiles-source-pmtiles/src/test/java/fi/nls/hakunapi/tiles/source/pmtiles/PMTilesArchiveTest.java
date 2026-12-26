@@ -15,6 +15,8 @@ import java.util.zip.GZIPOutputStream;
 
 import org.junit.Test;
 
+import fi.nls.hakunapi.tiles.range.FileRangeReader;
+
 public class PMTilesArchiveTest {
 
     @Test

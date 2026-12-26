@@ -20,6 +20,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import fi.nls.hakunapi.tiles.range.FileRangeReader;
+
 public class PMTilesWriterTest {
 
     @Rule
