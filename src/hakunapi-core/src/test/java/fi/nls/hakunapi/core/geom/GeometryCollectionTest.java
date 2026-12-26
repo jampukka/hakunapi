@@ -57,6 +57,7 @@ public class GeometryCollectionTest {
         bb.put((byte) 1).putInt(HakunaGeometryEWKB.EWKB_HAS_Z | 7).putInt(1);
         bb.put((byte) 1).putInt(HakunaGeometryEWKB.EWKB_HAS_Z | 3).putInt(0);
         ByteBuffer wkb = ByteBuffer.wrap(new HakunaGeometryEWKB(bb.array()).toWKB()).order(ByteOrder.LITTLE_ENDIAN);
+        assertTrue(new HakunaGeometryEWKB(bb.array()).boundedBy().isNull());
         assertEquals(1007, wkb.getInt(1));
         assertEquals(1003, wkb.getInt(10));
         assertEquals(0, wkb.getInt(14));
