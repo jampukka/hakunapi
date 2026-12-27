@@ -51,11 +51,11 @@ public abstract class FlatgeobufFeatureWriterBase implements FeatureWriter {
         }
     }
 
-    protected FlatgeobufHeader getHeader(FeatureType ft, String layername, long featuresCount) {
+    protected FlatgeobufHeader getHeader(FeatureType ft, String layername, List<HakunaProperty> properties, long featuresCount) {
         HakunaProperty id = ft.getId();
         List<FlatgeobufColumn> cols = new ArrayList<>();
         cols.add(new FlatgeobufColumn(id.getName(), getIdColumnType(id.getType()), id.nullable(), id.unique(), true));
-        for (HakunaProperty p : ft.getProperties()) {
+        for (HakunaProperty p : properties) {
             byte type = getColumnType(p.getType());
             if (type < 0 || p.getPropertyWriter() == HakunaPropertyWriters.HIDDEN || p.getName().equals(id.getName())) {
                 continue;

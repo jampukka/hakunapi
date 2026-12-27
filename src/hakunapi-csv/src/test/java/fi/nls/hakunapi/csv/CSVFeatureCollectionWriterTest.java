@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.List;
 
 import org.junit.Test;
 import org.locationtech.jts.geom.CoordinateXY;
@@ -12,11 +13,14 @@ import org.locationtech.jts.geom.GeometryFactory;
 
 import fi.nls.hakunapi.core.FeatureCollectionWriter;
 import fi.nls.hakunapi.core.FeatureProducer;
+import fi.nls.hakunapi.core.ObjectArrayValueContainer;
 import fi.nls.hakunapi.core.SRIDCode;
 import fi.nls.hakunapi.core.SimpleFeatureType;
 import fi.nls.hakunapi.core.geom.HakunaGeometryDimension;
 import fi.nls.hakunapi.core.geom.HakunaGeometryJTS;
 import fi.nls.hakunapi.core.geom.HakunaGeometryType;
+import fi.nls.hakunapi.core.property.HakunaProperty;
+import fi.nls.hakunapi.core.property.HakunaPropertyJSON;
 import fi.nls.hakunapi.core.property.HakunaPropertyType;
 import fi.nls.hakunapi.core.property.HakunaPropertyWriters;
 import fi.nls.hakunapi.core.property.simple.HakunaPropertyDouble;
@@ -33,7 +37,30 @@ public class CSVFeatureCollectionWriterTest {
                 write(SRIDCode.CRS84, 24.93845671, 60.16985571));
     }
 
-    private String write(SRIDCode srid, double x, double y) throws Exception {
+    @Test
+    public void testNullOfATypeThatIsNotWritten() throws Exception {
+        SimpleFeatureType ft = featureType(SRIDCode.CRS84);
+        HakunaProperty json = new HakunaPropertyJSON("json", "table", "json", HakunaPropertyType.JSON, true, false,
+                HakunaPropertyWriters.getSimplePropertyWriter("json", HakunaPropertyType.JSON));
+        List<HakunaProperty> properties = List.of(json, ft.getProperties().get(0));
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (FeatureCollectionWriter w = OutputFormatCSV.INSTANCE.getFeatureCollectionWriter()) {
+            w.init(baos, SRIDCode.CRS84);
+            w.startFeatureCollection(ft, "test", properties);
+            for (Object value : new Object[] { null, "{}".getBytes(StandardCharsets.UTF_8) }) {
+                w.startFeature(1L);
+                w.writeGeometry("geom", null);
+                ObjectArrayValueContainer row = ObjectArrayValueContainer.wrap(new Object[] { value, 1.25 });
+                for (int i = 0; i < properties.size(); i++) {
+                    properties.get(i).write(row, i, w);
+                }
+                w.endFeature();
+            }
+        }
+        assertEquals("id,geom,value\n1,,1.25\n1,,1.25\n", baos.toString(StandardCharsets.UTF_8));
+    }
+
+    private static SimpleFeatureType featureType(SRIDCode srid) {
         SimpleFeatureType ft = new SimpleFeatureType() {
             @Override
             public FeatureProducer getFeatureProducer() {
@@ -47,6 +74,11 @@ public class CSVFeatureCollectionWriterTest {
                 new int[] { srid.getSrid() }, srid.getSrid(), 2, HakunaPropertyWriters.getGeometryPropertyWriter("geom", true)));
         ft.setProperties(Collections.singletonList(new HakunaPropertyDouble("value", "table", "value", true, false,
                 HakunaPropertyWriters.getSimplePropertyWriter("value", HakunaPropertyType.DOUBLE))));
+        return ft;
+    }
+
+    private String write(SRIDCode srid, double x, double y) throws Exception {
+        SimpleFeatureType ft = featureType(srid);
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         try (FeatureCollectionWriter w = OutputFormatCSV.INSTANCE.getFeatureCollectionWriter()) {

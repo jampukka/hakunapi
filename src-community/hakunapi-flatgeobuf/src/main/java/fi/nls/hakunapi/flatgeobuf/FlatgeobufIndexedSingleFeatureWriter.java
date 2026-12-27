@@ -27,7 +27,7 @@ public class FlatgeobufIndexedSingleFeatureWriter extends FlatgeobufFeatureWrite
 
     @Override
     public void startFeature(FeatureType ft, String layername, String fid) throws Exception {
-        header = getHeader(ft, layername, 1L);
+        header = getHeader(ft, layername, ft.getProperties(), 1L);
         fgb.start(header);
         fgb.startFeature();
         writeId(fid);
@@ -35,7 +35,7 @@ public class FlatgeobufIndexedSingleFeatureWriter extends FlatgeobufFeatureWrite
 
     @Override
     public void startFeature(FeatureType ft, String layername, long fid) throws Exception {
-        header = getHeader(ft, layername, 1L);
+        header = getHeader(ft, layername, ft.getProperties(), 1L);
         fgb.start(header);
         fgb.startFeature();
         writeId(fid);

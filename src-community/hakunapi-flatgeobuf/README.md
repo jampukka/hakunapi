@@ -67,7 +67,7 @@ neither is sent: the count would need a query of its own.
 ## What is written
 
 - **Columns**: the id first (FlatGeobuf has no feature id), then the properties
-  of the collection.
+  of the collection, or those chosen with `properties`.
 
   | Property type | FlatGeobuf column type |
   | --- | --- |

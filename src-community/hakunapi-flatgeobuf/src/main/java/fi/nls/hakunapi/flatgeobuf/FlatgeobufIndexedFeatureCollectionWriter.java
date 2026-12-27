@@ -13,6 +13,7 @@ import java.util.List;
 import fi.nls.hakunapi.core.FeatureCollectionWriter;
 import fi.nls.hakunapi.core.FeatureType;
 import fi.nls.hakunapi.core.SRIDCode;
+import fi.nls.hakunapi.core.property.HakunaProperty;
 
 /**
  * Writes an indexed FlatGeobuf file: the features go to a temp file as they
@@ -61,7 +62,12 @@ public class FlatgeobufIndexedFeatureCollectionWriter extends FlatgeobufFeatureW
 
     @Override
     public void startFeatureCollection(FeatureType ft, String layername) throws Exception {
-        header = getHeader(ft, layername, 0L);
+        startFeatureCollection(ft, layername, ft.getProperties());
+    }
+
+    @Override
+    public void startFeatureCollection(FeatureType ft, String layername, List<HakunaProperty> properties) throws Exception {
+        header = getHeader(ft, layername, properties, 0L);
         fgb.start(header);
     }
 

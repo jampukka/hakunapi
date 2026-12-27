@@ -9,6 +9,7 @@ import fi.nls.hakunapi.core.OrderBy;
 import fi.nls.hakunapi.core.PaginationStrategy;
 import fi.nls.hakunapi.core.filter.Filter;
 import fi.nls.hakunapi.core.property.HakunaProperty;
+import fi.nls.hakunapi.core.property.HakunaPropertyWriters;
 
 public class GetFeatureCollection {
 
@@ -42,6 +43,17 @@ public class GetFeatureCollection {
 
     public List<HakunaProperty> getProperties() {
         return properties;
+    }
+
+    /** Those that the response has of a feature besides its id and geometry */
+    public List<HakunaProperty> getWrittenProperties() {
+        List<HakunaProperty> written = new ArrayList<>(properties.size());
+        for (HakunaProperty p : properties) {
+            if (p != ft.getId() && p != ft.getGeom() && p.getPropertyWriter() != HakunaPropertyWriters.HIDDEN) {
+                written.add(p);
+            }
+        }
+        return written;
     }
 
     public void setProperties(List<HakunaProperty> properties) {

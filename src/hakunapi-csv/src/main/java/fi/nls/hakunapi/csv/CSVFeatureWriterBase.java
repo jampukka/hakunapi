@@ -1,16 +1,23 @@
 package fi.nls.hakunapi.csv;
 
+import java.io.IOException;
 import java.io.OutputStream;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
+import fi.nls.hakunapi.core.FeatureType;
 import fi.nls.hakunapi.core.FeatureWriter;
 import fi.nls.hakunapi.core.FloatingPointFormatter;
 import fi.nls.hakunapi.core.SRIDCode;
 import fi.nls.hakunapi.core.geom.HakunaGeometry;
+import fi.nls.hakunapi.core.property.HakunaProperty;
 import fi.nls.hakunapi.core.property.HakunaPropertyType;
+import fi.nls.hakunapi.core.property.HakunaPropertyWriters;
 import fi.nls.hakunapi.core.schemas.Link;
 import fi.nls.hakunapi.core.util.DefaultFloatingPointFormatter;
 import fi.nls.hakunapi.core.util.PackedLocalDate;
@@ -38,6 +45,8 @@ public abstract class CSVFeatureWriterBase implements FeatureWriter {
     protected int srid;
     protected int array;
     protected int object;
+    /** Properties of the types that are not written: they have no column, but a null of one is told as any other null */
+    private final Set<String> withoutColumn = new HashSet<>();
     
     public void setFormatter(FloatingPointFormatter formatter) {
         this.formatter = formatter;
@@ -51,6 +60,26 @@ public abstract class CSVFeatureWriterBase implements FeatureWriter {
                 : DefaultFloatingPointFormatter.DEFAULT_METERS;
         this.csv = new CSVWriter(out, f);
         this.srid = srid.getSrid();
+    }
+
+    protected void writeHeader(FeatureType ft, List<HakunaProperty> properties) throws IOException {
+        List<String> columns = new ArrayList<>(properties.size() + 2);
+        columns.add(ft.getId().getName());
+        if (ft.getGeom() != null) {
+            columns.add(ft.getGeom().getName());
+        }
+        withoutColumn.clear();
+        for (HakunaProperty p : properties) {
+            if (p.getPropertyWriter() == HakunaPropertyWriters.HIDDEN) {
+                continue;
+            }
+            if (ALLOWED_TYPES.contains(p.getType())) {
+                columns.add(p.getName());
+            } else {
+                withoutColumn.add(p.getName());
+            }
+        }
+        csv.init(columns.toArray(new String[0]));
     }
 
     @Override
@@ -177,7 +206,7 @@ public abstract class CSVFeatureWriterBase implements FeatureWriter {
 
     @Override
     public void writeNullProperty(String name) throws Exception {
-        if (object == 0 && array == 0) {
+        if (object == 0 && array == 0 && (withoutColumn.isEmpty() || !withoutColumn.contains(name))) {
             csv.writeNull();
         }
     }

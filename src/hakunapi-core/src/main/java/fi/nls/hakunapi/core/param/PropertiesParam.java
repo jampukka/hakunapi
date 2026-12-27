@@ -40,11 +40,15 @@ public class PropertiesParam implements GetFeatureParam {
         for (GetFeatureCollection c : request.getCollections()) {
             FeatureType ft = c.getFt();
             List<HakunaProperty> properties = c.getPropertiesBase(ft);
+            int base = properties.size();
             List<HakunaProperty> original = ft.getProperties();
             for (String propertyName : value.split(",")) {
                 for (HakunaProperty o : original) {
                     if (o.getName().equals(propertyName)) {
-                        properties.add(o);
+                        // Once, also when asked for twice. The order may have it too, but does not write it
+                        if (!properties.subList(base, properties.size()).contains(o)) {
+                            properties.add(o);
+                        }
                         break;
                     }
                 }

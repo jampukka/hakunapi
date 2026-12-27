@@ -40,6 +40,12 @@ public class HakunaTestSourceFeatureType extends SimpleFeatureType {
 		this.storageSrid = storageSrid;
 	}
 
+	/** GML has to have one */
+	@Override
+	public String getNS() {
+		return "https://localhost/hakuna";
+	}
+
 	@Override
 	public FeatureProducer getFeatureProducer() {
 		return new HakunaTestSourceFeatureProducer(objs);

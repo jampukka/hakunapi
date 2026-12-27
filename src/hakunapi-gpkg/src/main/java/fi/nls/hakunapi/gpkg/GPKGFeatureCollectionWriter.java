@@ -56,12 +56,17 @@ public class GPKGFeatureCollectionWriter extends GPKGFeatureWriter implements Fe
 
     @Override
     public void startFeatureCollection(FeatureType ft, String layername) throws Exception {
+        startFeatureCollection(ft, layername, ft.getProperties());
+    }
+
+    @Override
+    public void startFeatureCollection(FeatureType ft, String layername, List<HakunaProperty> properties) throws Exception {
         this.ft = ft;
         this.tableName = layername;
 
         HakunaProperty id = ft.getId();
         HakunaPropertyGeometry geom = ft.getGeom();
-        List<HakunaProperty> writeableProperties = ft.getProperties().stream()
+        List<HakunaProperty> writeableProperties = properties.stream()
                 .filter(it -> it.getPropertyWriter() != HakunaPropertyWriters.HIDDEN)
                 .filter(it -> ALLOWED_TYPES.contains(it.getType()))
                 .collect(Collectors.toList());

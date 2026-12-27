@@ -77,10 +77,30 @@
 			<scope>test</scope>
 		</dependency>
 
-		<!-- Community output format, not bundled in the reference webapp -->
+		<!-- Community output formats, not bundled in the reference webapp -->
 		<dependency>
 			<groupId>fi.nls.hakunapi</groupId>
 			<artifactId>hakunapi-flatgeobuf</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>fi.nls.hakunapi</groupId>
+			<artifactId>hakunapi-lohko</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>fi.nls.hakunapi</groupId>
+			<artifactId>hakunapi-smile</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>fi.nls.hakunapi</groupId>
+			<artifactId>hakunapi-esbulk</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>fi.nls.hakunapi</groupId>
+			<artifactId>hakunapi-gml</artifactId>
 			<scope>test</scope>
 		</dependency>
 

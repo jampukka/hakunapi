@@ -344,7 +344,7 @@ public class FeatureService extends ServiceBase {
             features.hasNext();
 
             writer.init(body, srid);
-            writer.startFeatureCollection(ft, c.getName());
+            writer.startFeatureCollection(ft, c.getName(), c.getWrittenProperties());
             WriteReport report = writeFeatureCollection(writer, c.getProperties(), features, request, c);
             writer.endFeatureCollection();
             if (report.next != null) {
@@ -414,7 +414,7 @@ public class FeatureService extends ServiceBase {
                 FeatureType ft = c.getFt();
                 FeatureProducer source = ft.getFeatureProducer();
                 try (FeatureStream features = source.getFeatures(request, c)) {
-                    writer.startFeatureCollection(ft, c.getName());
+                    writer.startFeatureCollection(ft, c.getName(), c.getWrittenProperties());
                     report = writeFeatureCollection(writer, c.getProperties(), features, request, c);
                     written += report.numberReturned;
                     if (totalLimit != LimitParam.UNLIMITED) {
