@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -63,7 +64,7 @@ public class PagingByFileTest {
         largeSize = Files.size(dir.resolve("large.parquet"));
         server = new RangeServer(dir);
         Properties config = new Properties();
-        config.put("collections", "byfile,byid,remote,byplace");
+        config.put("collections", "byfile,byid,remote,byplace,bycursor");
         config.put("duckdb.enable_http_metadata_cache", "true");
         config.put("duckdb.threads", "2");
         collection(config, "byfile", dir.resolve("a.parquet").toString());
@@ -71,6 +72,9 @@ public class PagingByFileTest {
         collection(config, "remote", server.getUrl("a.parquet"));
         collection(config, "byplace", dir.resolve("a.parquet").toString());
         config.put("collections.byplace.pagination", "place");
+        collection(config, "bycursor", dir.resolve("a.parquet").toString());
+        config.remove("collections.bycursor.pagination.strategy");
+        config.put("collections.bycursor.paging", "file");
         config.put("collections.byfile.paging", "file");
         config.put("collections.remote.paging", "file");
         servlet = new ItemsServlet(config);
@@ -149,6 +153,41 @@ public class PagingByFileTest {
                         ids(items(name, FILTER + "&limit=50&offset=" + offset)));
             }
         }
+    }
+
+    /** pagination.strategy=hybrid: from the beginning the pages go on by the row number, from an offset by the offset */
+    @Test
+    public void testHybrid() throws Exception {
+        for (String name : List.of("byfile", "remote")) {
+            for (String query : List.of("", BBOX + "&", FILTER + "&", BBOX + "&" + FILTER + "&properties=place&")) {
+                List<String> all = walk(name, query + "limit=10000");
+                int limit = all.size() / 5;
+                String first = next(items(name, query + "limit=" + limit));
+                assertEquals(all.get(limit), Integer.toString(id((int) rowOf(first))));
+                assertEquals(all.subList(limit, all.size()), walk(first));
+                // In the first row group, over a border of two, in the middle and on the last page
+                for (int offset : new int[] { 1, all.size() / 3, all.size() / 2 + 1, all.size() - 5 }) {
+                    String page = query + "limit=" + limit + "&offset=" + offset;
+                    assertEquals(name + " " + page, all.subList(offset, all.size()), walk(name, page));
+                    String next = next(items(name, page));
+                    assertEquals(page, offset + limit < all.size(), next != null && next.contains("offset=" + (offset + limit)));
+                }
+                // A row number is not moved by an offset
+                assertEquals(walk(first), walk(first + "&offset=" + limit));
+            }
+        }
+        // Without hybrid there is no offset, and the links are the same
+        assertEquals(400, servlet.get("/collections/bycursor/items?offset=5").status());
+        assertEquals(walk("byfile", FILTER + "&limit=500"), walk("bycursor", FILTER + "&limit=500"));
+        assertEquals(rowOf(next(items("byfile", "limit=500"))), rowOf(next(items("bycursor", "limit=500"))));
+    }
+
+    /** The row number in a next link */
+    private static long rowOf(String next) {
+        String cursor = URLDecoder.decode(next.replaceAll(".*[?&]next=([^&]*).*", "$1"), StandardCharsets.UTF_8);
+        String[] parts = new String(Base64.getDecoder().decode(cursor), StandardCharsets.UTF_8).split(":");
+        assertEquals("-1", parts[0]);
+        return Long.parseLong(parts[1]);
     }
 
     @Test
