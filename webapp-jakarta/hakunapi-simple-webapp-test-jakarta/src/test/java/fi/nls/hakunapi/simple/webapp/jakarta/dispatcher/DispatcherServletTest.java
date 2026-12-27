@@ -11,6 +11,10 @@ import java.util.List;
 import java.util.Map;
 
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletMapping;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
+import jakarta.servlet.http.MappingMatch;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -72,6 +76,60 @@ public class DispatcherServletTest {
     }
 
     @Test
+    public void testPathBelowTheMapping() throws Exception {
+        for (String context : List.of("", "/hakuna")) {
+            for (String mapping : List.of("/x", "/x/y")) {
+                assertEquals("Root", serves(context, mapping, null, mapping + "/*"));
+                assertEquals("Root", serves(context, mapping, "/", mapping + "/*"));
+                assertEquals("ConformanceClasses", serves(context, mapping, "/conformance", mapping + "/*"));
+                assertEquals("404", serves(context, mapping, "/x", mapping + "/*"));
+            }
+            assertEquals("Root", serves(context, "", "/", "/*"));
+            assertEquals("ConformanceClasses", serves(context, "", "/conformance", "/*"));
+            // Mapped to / the servlet path is all of the path
+            assertEquals("Root", serves(context, "/", null, "/"));
+            assertEquals("ConformanceClasses", serves(context, "/conformance", null, "/"));
+            assertEquals("404", serves(context, "/x", null, "/"));
+            // Mapped to one path only
+            assertEquals("ConformanceClasses", serves(context, "/conformance", null, "/conformance"));
+            // A filter has changed the path, but the mapping is that of the path before it
+            assertEquals("ConformanceClasses", serves(context, "/x", "/conformance", "/"));
+            assertEquals("ConformanceClasses", serves(context, "/conformance", null, "/x/*"));
+            assertEquals("ConformanceClasses", serves(context, "", "/conformance", "/x/*"));
+        }
+    }
+
+    /** What is answered, or the status of an error. The paths are as the container, or a filter after it, tells them */
+    private String serves(String context, String servletPath, String pathInfo, String pattern) throws Exception {
+        HttpServletRequest request = new HttpServletRequestWrapper(FakeHttpServletRequest.create("GET", "", null, Map.of())) {
+            @Override
+            public String getContextPath() {
+                return context;
+            }
+            @Override
+            public String getRequestURI() {
+                return context + servletPath + (pathInfo == null ? "" : pathInfo);
+            }
+            @Override
+            public String getServletPath() {
+                return servletPath;
+            }
+            @Override
+            public String getPathInfo() {
+                return pathInfo;
+            }
+            @Override
+            public HttpServletMapping getHttpServletMapping() {
+                return new Mapping(pattern);
+            }
+        };
+        FakeHttpServletResponse response = new FakeHttpServletResponse();
+        servlet.service(request, response.proxy());
+        response.complete();
+        return response.getStatus() == 200 ? response.getHeaders().get("X-Own").get(0) : Integer.toString(response.getStatus());
+    }
+
+    @Test
     public void testFailureIsAnErrorUntilSomethingIsSent() throws Exception {
         FakeHttpServletResponse failed = new FakeHttpServletResponse();
         failed.proxy().setHeader("X-Outer", "a filter's");
@@ -92,6 +150,30 @@ public class DispatcherServletTest {
         servlet.service(FakeHttpServletRequest.create(method, path, null, Map.of()), response.proxy());
         response.complete();
         return response;
+    }
+
+    private record Mapping(String pattern) implements HttpServletMapping {
+
+        @Override
+        public String getPattern() {
+            return pattern;
+        }
+
+        @Override
+        public String getMatchValue() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public String getServletName() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public MappingMatch getMappingMatch() {
+            throw new UnsupportedOperationException();
+        }
+
     }
 
 }

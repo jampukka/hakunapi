@@ -7,6 +7,7 @@
 ### Changes
 
 - New module `hakunapi-dispatcher-jakarta`: `DispatcherServlet` serves the API as one plain servlet without JAX-RS, and can be made in code by an application that embeds Hakunapi. `hakunapi-dispatcher-webapp-jakarta` (`features-dispatcher.war`) is the reference webapp with it. The JAX-RS webapp stays as it is, and so do its responses. Differences of the new one: other methods than GET, HEAD and OPTIONS get a 405 instead of a 500, and `Accept: */*` gets HTML from `/`, `/collections` and `/api` on every start.
+- `DispatcherServlet` mapped to `/x/*` answers `/x` with the landing page, as `/x/`.
 - `DispatcherServlet` ignores an `Accept-Language` (`en_US`), `If-None-Match` or `If-Match` (without quotes) that does not parse, instead of answering 500.
 - `Vary` of the items, the landing page, `/collections` and the other documents from `DispatcherServlet` always has `Accept`, `Accept-Encoding` and, in a service with languages, `Accept-Language`, also in a 304 and an error. Without `Accept` a shared cache could give an HTML page to a client that asked for JSON. The 304 of a tile has the `Vary` of its 200.
 - API extensions: `ApiExtension.getApiPaths` tells the paths of the OpenAPI document and `RouteProvider` the routes of the new servlet. `hakunapi-tiles-servlet-jakarta`, `hakunapi-records` and `hakunapi-encoding-zstd-jakarta` work with either, and no longer bring `hakunapi-simple-servlet-jakarta` with them: an application that uses JAX-RS declares it itself.

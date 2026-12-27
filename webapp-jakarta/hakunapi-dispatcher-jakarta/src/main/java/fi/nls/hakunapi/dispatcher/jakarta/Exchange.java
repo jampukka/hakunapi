@@ -147,11 +147,21 @@ public class Exchange {
     /** Where the path below the servlet's mapping begins */
     private int getBase(String uri) {
         int base = request.getContextPath().length();
-        // Without a path info the servlet path is all of the path, and the servlet is mapped to / or to one path only
-        if (request.getPathInfo() != null && uri.startsWith(request.getServletPath(), base)) {
-            base += request.getServletPath().length();
+        String servletPath = request.getServletPath();
+        if ((request.getPathInfo() != null || isMappingItself(servletPath)) && uri.startsWith(servletPath, base)) {
+            base += servletPath.length();
         }
         return base;
+    }
+
+    /**
+     * There is no path info either when the servlet is mapped to / or to one path only, and the servlet path is all of the path,
+     * or when it is mapped to /x/* and /x is asked for. A filter may have changed the path but not the mapping, so the two are
+     * compared.
+     */
+    private boolean isMappingItself(String servletPath) {
+        String pattern = request.getHttpServletMapping().getPattern();
+        return pattern.length() == servletPath.length() + 2 && pattern.startsWith(servletPath) && pattern.endsWith("/*");
     }
 
     /** null if there is no such path */
