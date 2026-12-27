@@ -320,7 +320,8 @@ public class DuckDBSimpleSource implements SimpleSource {
                     && Arrays.stream(parquetPaths).allMatch(DuckDBSimpleSource::isRemote)
                     && fileNames.equals(List.of(parquetPaths));
             String idColumn = getColumnName(columnTypes, unquote(cfg.get(p + "id.mapping")));
-            List<String[]> statistics = getColumnStatistics(ds, files, unchanging ? idColumn : null);
+            List<String[]> statistics = getColumnStatistics(ds, files, unchanging ? idColumn : null,
+                    remote && PAGING_FILE.equals(cfg.get(p + "paging")) ? bboxColumn : null);
             if (isStats(nullability)) {
                 statistics.stream().filter(it -> "true".equals(it[1])).forEach(it -> notNull.add(it[0]));
             }
@@ -624,8 +625,9 @@ public class DuckDBSimpleSource implements SimpleSource {
      * is "parent, child", so it never equals a top-level name.
      *
      * @param id column whose row groups are told one by one, null for none
+     * @param bbox column whose fields' row groups are told one by one in the order of the file, null for none
      */
-    private static List<String[]> getColumnStatistics(DuckDBDatabase ds, String files, String id) throws SQLException {
+    private static List<String[]> getColumnStatistics(DuckDBDatabase ds, String files, String id, String bbox) throws SQLException {
         String integers = "type IN ('INT32', 'INT64') AND stats_null_count = 0"
                 + " AND regexp_full_match(stats_min_value, '-?[0-9]{1,18}')"
                 + " AND regexp_full_match(stats_max_value, '-?[0-9]{1,18}')";
@@ -634,13 +636,23 @@ public class DuckDBSimpleSource implements SimpleSource {
                 + " avg(row_group_num_rows)::VARCHAR,"
                 + " (8 * sum(total_compressed_size) / greatest(1, sum(row_group_num_rows)))::VARCHAR,"
                 + " (coalesce(sum(stats_null_count), 0) / greatest(1, sum(row_group_num_rows)))::VARCHAR,"
-                + (id == null ? " NULL::VARCHAR"
+                + (id == null ? " NULL::VARCHAR,"
                         : " string_agg(stats_min_value || ' ' || stats_max_value || ' ' || row_group_num_rows, ',')"
-                                + " FILTER (path_in_schema = '" + escape(id) + "' AND " + integers + ")")
+                                + " FILTER (path_in_schema = '" + escape(id) + "' AND " + integers + "),")
+                + (bbox == null ? " NULL::VARCHAR"
+                        : " string_agg(" + finite("stats_min_value") + " || ' ' || " + finite("stats_max_value")
+                                + " || ' ' || row_group_num_rows, ',' ORDER BY row_group_id)"
+                                + " FILTER (starts_with(path_in_schema, '" + escape(bbox) + ", '))")
                 + " FROM parquet_metadata(" + files + ") GROUP BY path_in_schema";
         try (DuckDBConnection c = ds.connect()) {
             return c.queryStrings(sql);
         }
+    }
+
+    /** A statistic as a number that Java can read, ? for none */
+    private static String finite(String column) {
+        String number = "TRY_CAST(" + column + " AS DOUBLE)";
+        return "CASE WHEN isfinite(" + number + ") THEN " + number + "::VARCHAR ELSE '?' END";
     }
 
     /**

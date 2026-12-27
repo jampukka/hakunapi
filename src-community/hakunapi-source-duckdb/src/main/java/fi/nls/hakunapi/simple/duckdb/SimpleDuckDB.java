@@ -174,8 +174,9 @@ public class SimpleDuckDB implements FeatureProducer {
             return false;
         }
         if (statistics != null && isInFileOrder(ft, col)) {
-            // The page is in few row groups, but DuckDB does not know in which before it has found the rows
-            return true;
+            // The page is in few row groups, but of many DuckDB does not know in which before it has found the rows
+            return offset >= DEEP_OFFSET || !statistics.readsFewRowGroups(ft.getRowNumber(), col.getFilters(),
+                    col.getProperties(), (long) offset + limit);
         }
         return offset >= DEEP_OFFSET
                 || statistics != null && col.getFilters().stream().anyMatch(it -> comparesValues(it, orderBy))

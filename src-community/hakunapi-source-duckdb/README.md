@@ -166,8 +166,9 @@ collections.roads.paging=file
 ```
 
 With `file` the items come in the order they have in the file, and a page is read from the row groups it is in: without
-filters nothing else is fetched, with them DuckDB first looks for the rows by the columns of the filters. An `offset` is
-as quick. Ids and `/items/{id}` stay as they are.
+filters nothing else is fetched, with them DuckDB first looks for the rows by the columns of the filters, or reads all at
+once if the covering bbox tells that the `bbox` of the request is in few row groups and the page needs most of them. An `offset` is as quick. Ids and
+`/items/{id}` stay as they are.
 
 - A request with `sortby` is paged by the id, as without the setting.
 - A `next` link made before the setting was turned on goes on in the order of the id. One made with the setting is

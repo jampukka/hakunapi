@@ -41,13 +41,18 @@ public class PagingByFileTest {
     private static final String BBOX = "bbox=10,5,30,70";
     private static final String FILTER = "filter=" + encode("kind='n1'");
 
+    /** Row groups of the file of a map, side by side from west to east, each a degree wide */
+    private static final int MAP_GROUPS = 12;
+
+    private static DuckDBLibrary lib;
     private static long largeSize;
+    private static long mapSize;
     private static RangeServer server;
     private static ItemsServlet servlet;
 
     @BeforeClass
     public static void setup() throws Exception {
-        DuckDBLibrary lib = DuckDBTestLibrary.loadOrSkip();
+        lib = DuckDBTestLibrary.loadOrSkip();
         Path dir = Files.createTempDirectory("duckdb-paging");
         try (DuckDBDatabase db = new DuckDBDatabase(lib, Map.of()); DuckDBConnection c = db.connect()) {
             c.execute("LOAD spatial");
@@ -60,8 +65,15 @@ public class PagingByFileTest {
                     + " (SELECT string_agg(md5((i * 80 + j)::VARCHAR), '') FROM range(80) s(j)) AS big"
                     + " FROM range(" + ROWS + ") t(i) ORDER BY i) TO '" + dir.resolve("large.parquet")
                     + "' (FORMAT parquet, ROW_GROUP_SIZE " + GROUP_ROWS + ")");
+            c.execute("COPY (SELECT i AS id, 'n' || i % 4 AS kind, i AS place, ST_Point(x, 60) AS geom,"
+                    + " {'xmin': x, 'ymin': 60.0, 'xmax': x, 'ymax': 60.0} AS bbox,"
+                    + " (SELECT string_agg(md5((i * 20 + j)::VARCHAR), '') FROM range(20) s(j)) AS big"
+                    + " FROM (SELECT i, 20 + i / " + GROUP_ROWS + ".0 AS x FROM range(" + MAP_GROUPS * GROUP_ROWS + ") t(i))"
+                    + " ORDER BY i) TO '" + dir.resolve("map.parquet")
+                    + "' (FORMAT parquet, ROW_GROUP_SIZE " + GROUP_ROWS + ")");
         }
         largeSize = Files.size(dir.resolve("large.parquet"));
+        mapSize = Files.size(dir.resolve("map.parquet"));
         server = new RangeServer(dir);
         Properties config = new Properties();
         config.put("collections", "byfile,byid,remote,byplace,bycursor");
@@ -241,6 +253,42 @@ public class PagingByFileTest {
                 long bytes = server.ranges.stream().mapToLong(it -> it[1] - it[0]).sum();
                 assertTrue(offset + ": " + bytes + " of " + largeSize, bytes > largeSize / 10 && bytes < largeSize / 2);
             }
+        }
+    }
+
+    /** What a map asks most: one query when the bbox hits few row groups, the rows first when it hits many */
+    @Test
+    public void testFewRowGroupsOfABboxAreReadAtOnce() throws Exception {
+        // The last is between two points
+        for (String query : List.of("bbox=22.1,59,22.4,61&limit=100", "bbox=22.1,59,22.4,61&limit=10000",
+                "bbox=22.1,59,23.4,61&limit=10000", "bbox=22.1,59,22.4,61&limit=10000&kind=n1",
+                "bbox=22.10001,59,22.10002,61&limit=100")) {
+            long[] byId = fetched("id", query);
+            long[] byFile = fetched("file", query);
+            assertEquals(query, byId[0], byFile[0]);
+            assertTrue(query + ": requests " + byFile[1] + " and " + byId[1], byFile[1] <= byId[1]);
+            assertTrue(query + ": bytes " + byFile[2] + " and " + byId[2], byFile[2] <= byId[2] * 1.05);
+        }
+        long[] all = fetched("file", "bbox=19,59,40,61&limit=100");
+        assertEquals(100, all[0]);
+        // How many row groups the search has begun to fetch before it has its rows is a matter of timing
+        assertTrue("bytes " + all[2] + " of " + mapSize, all[2] < mapSize / 3);
+    }
+
+    /** Items, requests and bytes of a query to a service that has read nothing before it */
+    private static long[] fetched(String paging, String query) throws Exception {
+        Properties config = new Properties();
+        config.put("collections", "map");
+        config.put("duckdb.enable_http_metadata_cache", "true");
+        config.put("duckdb.threads", "2");
+        collection(config, "map", server.getUrl("map.parquet"));
+        config.put("collections.map.geometry.bbox", "bbox");
+        config.put("collections.map.properties", "kind,place,big");
+        config.put("collections.map.paging", paging);
+        try (ItemsServlet map = new ItemsServlet(config)) {
+            server.ranges.clear();
+            int items = JsonMapper.shared().readTree(map.get("/collections/map/items?" + query).body()).get("features").size();
+            return new long[] { items, server.ranges.size(), server.ranges.stream().mapToLong(it -> it[1] - it[0]).sum() };
         }
     }
 
